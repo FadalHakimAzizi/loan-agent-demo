@@ -62,6 +62,17 @@ The specs for all features are written first on one branch and merged, so featur
 | 006 Officer console | 003, 004 | Server-rendered web UI |
 | 007 Cloud deployment and observability | 005, 006 | Public demo with a cost cap |
 
+### Feature ownership
+
+| Features | Owner (builds) | Agent | Reviewer |
+|---|---|---|---|
+| 001–007 | davaramdani | Codex | FadalHakimAzizi, with Claude Code (review only) |
+
+- Since 2026-11-29, davaramdani owns every remaining feature and builds it with Codex.
+- FadalHakimAzizi reviews each pull request with Claude Code and does not push to feature branches. This keeps the cross-review rule (section 4) and constitution principle IX.
+- Feature 001 is in progress on `feat/001-loan-intake-policy`: Setup and Foundational are done. Its draft pull request holds the hand-off notes and the next command to run.
+- Change this table only through a pull request that both humans approve.
+
 ## 4. Collaboration rules (two humans, two agents)
 
 - One feature has one owner at a time and one branch: `feat/<NNN>-<short-name>`. Pull `main` before starting. `main` is protected and changes only through pull requests.
