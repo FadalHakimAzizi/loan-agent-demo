@@ -57,7 +57,7 @@ step.
 | I. Deterministic money logic | Installment, ratio, and all seven rules are pure Python with `Decimal`; the ratio rule compares `existing + installment <= max_ratio × income`, so no division or rounding affects the decision. No AI in this feature. | Pass |
 | II. Human approval before money moves | Not touched: no approval or disbursement in this feature. | N/A |
 | III. Untrusted input and privacy | The purpose is stored as written and read by no rule. A masking log formatter masks NIKs and phone numbers in every line, including tracebacks. Validation errors never echo input values. | Pass |
-| IV. Synthetic data and no secrets | NIK must be 16 digits starting with "00". `.env` stays gitignored; `.env.example` holds placeholders only. Test fixtures use synthetic data. | Pass |
+| IV. Synthetic data and no secrets | NIK must be 16 digits starting with "00". `.env` stays gitignored; `.env.example` holds placeholders only. `docker-compose.yml` reads the database password from `.env` and contains none (research.md decision 13). Test fixtures use synthetic data. | Pass |
 | V. Tests first for deterministic logic | Every rule, the installment, the ratio, age and date helpers, masking, and policy validation get unit tests before or with the code. The suite needs no API key. | Pass |
 | VI. Evidence-backed claims | No metrics are claimed. | N/A |
 | VII. Verified dependencies | Every library API was checked with Context7; IDs are listed in [research.md](research.md). | Pass |
@@ -94,7 +94,8 @@ specs/001-loan-intake-policy/
 ```text
 app/
 ├── main.py                  # FastAPI app, routers, validation error handler
-├── settings.py              # pydantic-settings: DATABASE_URL, POLICY_PATH, LOG_LEVEL
+├── settings.py              # pydantic-settings Settings and the cached get_settings()
+├── clock.py                 # get_now(), overridden in tests with a fixed time
 ├── logging_setup.py         # MaskingFormatter attached to the root handler
 ├── applications.py          # use cases: submit_application, evaluate_application, get_application
 ├── api/

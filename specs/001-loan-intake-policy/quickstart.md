@@ -13,7 +13,9 @@ How to run the feature and check that it works. Request and response formats are
 
 ```bash
 cp .env.example .env            # PowerShell: Copy-Item .env.example .env
-docker compose up -d            # PostgreSQL 17, plus the test database on first start
+                                # then set POSTGRES_PASSWORD in .env (and the same value in both URLs)
+docker compose up -d            # PostgreSQL 17, plus the test database on first start;
+                                # stops with a clear message if POSTGRES_PASSWORD is not set
 uv sync                         # installs the project and the dev group
 uv run alembic upgrade head     # creates the tables
 uv run fastapi dev app/main.py  # http://127.0.0.1:8000, interactive docs at /docs

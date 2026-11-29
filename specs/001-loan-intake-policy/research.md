@@ -9,7 +9,8 @@ section 5, constitution principle VII). No item is left as NEEDS CLARIFICATION.
 |---|---|---|
 | uv | `/astral-sh/uv` | `[dependency-groups]` dev group, `uv add --dev`, `uv sync` |
 | setup-uv (GitHub Action) | `/astral-sh/setup-uv` | `python-version`, `enable-cache`, `uv run --frozen pytest` |
-| FastAPI | `/websites/fastapi_tiangolo` | overriding the `RequestValidationError` handler; dependencies with `yield`; `TestClient` and `dependency_overrides` |
+| FastAPI | `/websites/fastapi_tiangolo` | overriding the `RequestValidationError` handler; dependencies with `yield`; `TestClient` and `dependency_overrides`; a cached `get_settings()` with `@lru_cache` and overriding it in tests |
+| Docker Compose | `/docker/compose` | `${VAR:?message}` interpolation for a required variable, with values read from the `.env` file next to the compose file |
 | Pydantic | `/pydantic/pydantic` | `ConfigDict(extra="forbid")` and the `extra_forbidden` error; `Field` constraints; `field_validator` |
 | pydantic-settings | `/pydantic/pydantic-settings` | `BaseSettings` with `SettingsConfigDict(env_file=".env")`; environment variables win over `.env` |
 | SQLAlchemy 2 ORM | `/websites/sqlalchemy_en_20_orm` | `DeclarativeBase`, `Mapped`, `mapped_column`, `Numeric` with `Decimal`, UUID primary keys, one-to-many `relationship` |
@@ -164,3 +165,39 @@ section 5, constitution principle VII). No item is left as NEEDS CLARIFICATION.
   4), run the same way locally and in CI.
 - **Alternatives considered**: separate lint and test workflows (more files for no benefit);
   pre-commit hooks (optional later).
+
+### 13. Local database credentials
+
+- **Decision**: `docker-compose.yml` contains no password. It reads it with
+  `POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}`, so compose stops with a
+  clear message when the value is missing. `.env.example` holds the placeholder
+  `POSTGRES_PASSWORD=change-me-local-only`, and `DATABASE_URL` and `TEST_DATABASE_URL` use the
+  same value. The CI workflow sets a password directly in the job, because its PostgreSQL service
+  container exists only for that job and is thrown away; it protects no data.
+- **Rationale**: constitution principle IV forbids committing secrets. The repository is public,
+  so even a local password belongs in the gitignored `.env`.
+- **Alternatives considered**: a hard-coded password in the compose file (committed to a public
+  repository); Docker secrets (more setup than a local database needs).
+
+### 14. Settings access
+
+- **Decision**: `app/settings.py` provides `get_settings()`, decorated with `@lru_cache`, which
+  returns one `Settings` instance. All code reads `get_settings().<field>`. Tests change a value
+  with `monkeypatch.setenv(...)` followed by `get_settings.cache_clear()`, or by overriding the
+  dependency in `app.dependency_overrides`.
+- **Rationale**: the pattern FastAPI documents. Settings are read once, and tests can still point
+  `POLICY_PATH` at a temporary file (User Story 4).
+- **Alternatives considered**: a module-level `settings = Settings()` (hard to change in tests);
+  reading `Settings()` on every call (rereads `.env` each time).
+
+### 15. Controllable clock
+
+- **Decision**: `app/clock.py` provides `get_now()`, which returns the current time in UTC.
+  `submit_application(session, data, now)` takes the time as an argument, and the
+  `POST /applications` route gets it with `Depends(get_now)`. Tests override `get_now` with the
+  fixed time `2026-11-29T03:00:00Z`.
+- **Rationale**: ages, the application date, and the "not in the future" check depend on the
+  current date. With a fixed clock, a test such as "an applicant aged 30" keeps passing in later
+  years (FR-014, SC-002).
+- **Alternatives considered**: computing test birth dates from today's date (tests become harder
+  to read and boundary cases drift); a time-freezing library (an extra dependency for one value).

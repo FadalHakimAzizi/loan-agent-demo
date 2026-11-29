@@ -26,9 +26,9 @@ Submit an application. Credit information is not accepted here.
 | `full_name` | string | 1–100 characters after trimming |
 | `nik` | string | Exactly 16 digits starting with `00` |
 | `birth_date` | string (`YYYY-MM-DD`) | A real date, not in the future |
-| `monthly_income` | integer | `>= 0` |
-| `requested_amount` | integer | `> 0` |
-| `tenor_months` | integer | `> 0` |
+| `monthly_income` | integer | 0 to 999,999,999,999,999 |
+| `requested_amount` | integer | 1 to 999,999,999,999,999 |
+| `tenor_months` | integer | 1 to 600 |
 | `purpose` | string | 1–500 characters |
 
 Any other field, including `credit_score`, `current_days_overdue`, or
@@ -45,7 +45,7 @@ Any other field, including `credit_score`, `current_days_overdue`, or
     "sequence": 1,
     "policy_version": "sha256:9a1c2e4b7d01",
     "installment": 1833600,
-    "debt_service_ratio": null,
+    "debt_service_ratio_percent": null,
     "outcome": "incomplete",
     "rules": [
       {
@@ -111,7 +111,7 @@ Return an application with all its evaluations, oldest first.
       "evaluated_at": "2026-11-29T03:15:00Z",
       "policy_version": "sha256:9a1c2e4b7d01",
       "installment": 1833600,
-      "debt_service_ratio": null,
+      "debt_service_ratio_percent": null,
       "credit": null,
       "outcome": "incomplete",
       "rules": ["... seven entries as above ..."]
@@ -122,7 +122,9 @@ Return an application with all its evaluations, oldest first.
 
 When credit information was used, `credit` is
 `{"credit_score": 720, "current_days_overdue": 0, "existing_monthly_installments": 0, "source": "test"}`,
-and `debt_service_ratio` is a string such as `"18.34"`.
+and `debt_service_ratio_percent` is a percentage as a string with two decimals, such as `"18.34"`.
+The stored value (data-model.md `evaluations.debt_service_ratio`) is the fraction, for example
+`0.18336000`.
 
 ### `404 Not Found`
 

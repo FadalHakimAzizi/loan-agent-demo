@@ -15,9 +15,9 @@ One row per accepted submission [FR-001, FR-009].
 | `full_name` | `VARCHAR(100)` | Required, 1–100 characters after trimming [FR-002] |
 | `nik` | `CHAR(16)` | Exactly 16 digits starting with `00`; check constraint `nik ~ '^00[0-9]{14}$'` [FR-003]. Stored in full, never returned or logged in full [FR-011, FR-017] |
 | `birth_date` | `DATE` | A real date, not after the application date [FR-002] |
-| `monthly_income` | `NUMERIC(15,0)` | Whole rupiah, `>= 0` [FR-002] |
-| `requested_amount` | `NUMERIC(15,0)` | Whole rupiah, `> 0` [FR-002] |
-| `tenor_months` | `INTEGER` | `> 0` [FR-002] |
+| `monthly_income` | `NUMERIC(15,0)` | Whole rupiah, from 0 to 999,999,999,999,999 [FR-002]; the upper bound matches the column, so larger values are rejected with 422 instead of failing in the database |
+| `requested_amount` | `NUMERIC(15,0)` | Whole rupiah, from 1 to 999,999,999,999,999 [FR-002] |
+| `tenor_months` | `INTEGER` | From 1 to 600 months [FR-002] |
 | `purpose` | `VARCHAR(500)` | Required, stored as written; no rule reads it [FR-016] |
 | `status` | `VARCHAR(30)` | `submitted` in this feature; later features add values (see State) |
 | `submitted_at` | `TIMESTAMPTZ` | Time the submission was accepted |
