@@ -1,0 +1,76 @@
+"""Shared test fixtures.
+
+Unit tests in tests/unit use none of these and need no database. API tests ask for `client` or
+`db_session`, which run against TEST_DATABASE_URL after `alembic upgrade head`, and empty the
+tables after every test. The clock is fixed at FIXED_NOW so ages and dates never drift.
+"""
+
+import shutil
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.clock import get_now
+from app.db.session import get_session
+from app.main import app
+from app.settings import get_settings
+
+FIXED_NOW = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
+TABLES = ("rule_results", "evaluations", "applications")
+
+
+@pytest.fixture(scope="session")
+def db_engine() -> Iterator[Engine]:
+    url = get_settings().test_database_url
+    if not url:
+        pytest.fail("TEST_DATABASE_URL is not set; copy .env.example to .env (see quickstart.md)")
+    engine = create_engine(url)
+    config = Config("alembic.ini")
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def db_session(db_engine: Engine) -> Iterator[Session]:
+    session = sessionmaker(db_engine, expire_on_commit=False)()
+    try:
+        yield session
+    finally:
+        session.close()
+        with db_engine.begin() as connection:
+            connection.execute(text(f"TRUNCATE {', '.join(TABLES)} CASCADE"))
+
+
+@pytest.fixture
+def fixed_now() -> datetime:
+    return FIXED_NOW
+
+
+@pytest.fixture
+def client(db_session: Session) -> Iterator[TestClient]:
+    app.dependency_overrides[get_session] = lambda: db_session
+    app.dependency_overrides[get_now] = lambda: FIXED_NOW
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def policy_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """A private copy of config/policy.yaml that the application reads instead of the real one."""
+    path = tmp_path / "policy.yaml"
+    shutil.copy(Path("config/policy.yaml"), path)
+    monkeypatch.setenv("POLICY_PATH", str(path))
+    get_settings.cache_clear()
+    yield path
+    get_settings.cache_clear()
