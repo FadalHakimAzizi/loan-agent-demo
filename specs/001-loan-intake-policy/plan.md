@@ -101,6 +101,7 @@ app/
 ├── api/
 │   ├── __init__.py
 │   ├── applications.py      # routes for POST /applications and GET /applications/{id}
+│   ├── errors.py            # the shared error body (never contains submitted values)
 │   └── schemas.py           # request and response models (Pydantic)
 ├── domain/
 │   ├── __init__.py

@@ -7,14 +7,15 @@ section 5, constitution principle VII). No item is left as NEEDS CLARIFICATION.
 
 | Library | Context7 ID | What was checked |
 |---|---|---|
-| uv | `/astral-sh/uv` | `[dependency-groups]` dev group, `uv add --dev`, `uv sync` |
+| uv | `/astral-sh/uv` | `uv init --bare`, `[dependency-groups]` dev group, `uv add --dev`, `uv sync`, `uv python pin 3.12` (`.python-version`) |
 | setup-uv (GitHub Action) | `/astral-sh/setup-uv` | `python-version`, `enable-cache`, `uv run --frozen pytest` |
 | FastAPI | `/websites/fastapi_tiangolo` | overriding the `RequestValidationError` handler; dependencies with `yield`; `TestClient` and `dependency_overrides`; a cached `get_settings()` with `@lru_cache` and overriding it in tests |
 | Docker Compose | `/docker/compose` | `${VAR:?message}` interpolation for a required variable, with values read from the `.env` file next to the compose file |
 | Pydantic | `/pydantic/pydantic` | `ConfigDict(extra="forbid")` and the `extra_forbidden` error; `Field` constraints; `field_validator` |
 | pydantic-settings | `/pydantic/pydantic-settings` | `BaseSettings` with `SettingsConfigDict(env_file=".env")`; environment variables win over `.env` |
 | SQLAlchemy 2 ORM | `/websites/sqlalchemy_en_20_orm` | `DeclarativeBase`, `Mapped`, `mapped_column`, `Numeric` with `Decimal`, UUID primary keys, one-to-many `relationship` |
-| SQLAlchemy (dialects) | `/websites/sqlalchemy_en` | `postgresql+psycopg://` selects the sync psycopg 3 dialect |
+| SQLAlchemy (dialects) | `/websites/sqlalchemy_en` | `postgresql+psycopg://` selects the sync psycopg 3 dialect; `Uuid`, `JSONB`, `CheckConstraint`, `UniqueConstraint`, naming conventions |
+| SQLAlchemy 2.1 (official docs) | not indexed in Context7 (it serves 2.0) | uv installed 2.1.9, so the 2.1 migration notes at docs.sqlalchemy.org/en/21/changelog/migration_21.html were read directly: no change affects `DeclarativeBase`, `mapped_column`, `relationship(order_by=...)`, `Uuid`, `Numeric`, or `JSONB` as used here |
 | psycopg 3 | `/psycopg/psycopg` | resolved as the driver; used only through SQLAlchemy |
 | Alembic | `/websites/alembic_sqlalchemy_en` | `target_metadata` in `env.py`; `alembic.config.Config` plus `command.upgrade(cfg, "head")` from Python |
 | pytest | `/websites/pytest_en_stable` | `[tool.pytest.ini_options]`, registering markers, `--strict-markers`, `addopts` |
@@ -176,6 +177,10 @@ section 5, constitution principle VII). No item is left as NEEDS CLARIFICATION.
   container exists only for that job and is thrown away; it protects no data.
 - **Rationale**: constitution principle IV forbids committing secrets. The repository is public,
   so even a local password belongs in the gitignored `.env`.
+- **Host port**: the compose database listens on host port 5433 by default
+  (`${POSTGRES_HOST_PORT:-5433}:5432`), because a PostgreSQL installed directly on a laptop
+  usually takes 5432 and would answer instead of the container (found during implementation).
+  CI keeps 5432, where nothing else runs.
 - **Alternatives considered**: a hard-coded password in the compose file (committed to a public
   repository); Docker secrets (more setup than a local database needs).
 
