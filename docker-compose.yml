@@ -1,0 +1,25 @@
+# Local PostgreSQL for development and tests.
+# The password comes from .env (see .env.example); this file contains none.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: loan_agent
+    ports:
+      # Host port 5433 by default, so it does not clash with a PostgreSQL installed directly on
+      # the laptop (which usually takes 5432). Change it with POSTGRES_HOST_PORT in .env.
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once, on the first start with an empty volume: creates loan_agent_test.
+      - ./tests/postgres-init.sql:/docker-entrypoint-initdb.d/01-create-test-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d loan_agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
