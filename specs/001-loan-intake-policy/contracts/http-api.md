@@ -1,0 +1,139 @@
+# Contract: HTTP API
+
+Two endpoints. Money amounts are JSON integers in whole rupiah. The ratio is a string with two
+decimals. Field names are snake_case. Errors never contain submitted values.
+
+## `POST /applications`
+
+Submit an application. Credit information is not accepted here.
+
+### Request body
+
+```json
+{
+  "full_name": "Budi Santoso",
+  "nik": "0012345678901234",
+  "birth_date": "1996-05-14",
+  "monthly_income": 10000000,
+  "requested_amount": 20000000,
+  "tenor_months": 12,
+  "purpose": "Modal usaha warung"
+}
+```
+
+| Field | Type | Rule |
+|---|---|---|
+| `full_name` | string | 1–100 characters after trimming |
+| `nik` | string | Exactly 16 digits starting with `00` |
+| `birth_date` | string (`YYYY-MM-DD`) | A real date, not in the future |
+| `monthly_income` | integer | `>= 0` |
+| `requested_amount` | integer | `> 0` |
+| `tenor_months` | integer | `> 0` |
+| `purpose` | string | 1–500 characters |
+
+Any other field, including `credit_score`, `current_days_overdue`, or
+`existing_monthly_installments`, makes the request invalid.
+
+### `201 Created`
+
+```json
+{
+  "id": "3f2b8c1e-6a4d-4f0e-9b7a-2c5d8e1f0a93",
+  "status": "submitted",
+  "application_date": "2026-11-29",
+  "evaluation": {
+    "sequence": 1,
+    "policy_version": "sha256:9a1c2e4b7d01",
+    "installment": 1833600,
+    "debt_service_ratio": null,
+    "outcome": "incomplete",
+    "rules": [
+      {
+        "rule": "R1",
+        "result": "pass",
+        "compared": {"age_at_application": 30, "age_at_last_installment": 31},
+        "threshold": {"min_age": 21, "max_age": 55},
+        "reason": "Usia 30 tahun saat pengajuan dan 31 tahun saat cicilan terakhir, dalam batas 21–55 tahun."
+      }
+    ]
+  }
+}
+```
+
+The `rules` list always has seven entries, R1 to R7. The example shows one. The numbers are
+illustrative; the tests use a hand-prepared reference table.
+
+### `422 Unprocessable Content`
+
+```json
+{
+  "errors": [
+    {"field": "nik", "code": "nik_format", "message": "NIK must be 16 digits starting with 00."},
+    {"field": "credit_score", "code": "extra_forbidden", "message": "Extra inputs are not permitted"}
+  ]
+}
+```
+
+- One entry per invalid field. The submitted value is never echoed.
+- `code` is stable; the console (feature 006) maps it to Indonesian text.
+- Nothing is stored.
+
+### `503 Service Unavailable`
+
+Returned when the policy file is invalid or cannot be read (FR-013). Nothing is stored.
+
+```json
+{"errors": [{"field": null, "code": "policy_invalid", "message": "The lending policy is invalid; see the server log."}]}
+```
+
+## `GET /applications/{id}`
+
+Return an application with all its evaluations, oldest first.
+
+### `200 OK`
+
+```json
+{
+  "id": "3f2b8c1e-6a4d-4f0e-9b7a-2c5d8e1f0a93",
+  "status": "submitted",
+  "full_name": "Budi Santoso",
+  "nik_masked": "************1234",
+  "birth_date": "1996-05-14",
+  "monthly_income": 10000000,
+  "requested_amount": 20000000,
+  "tenor_months": 12,
+  "purpose": "Modal usaha warung",
+  "submitted_at": "2026-11-29T03:15:00Z",
+  "application_date": "2026-11-29",
+  "evaluations": [
+    {
+      "sequence": 1,
+      "evaluated_at": "2026-11-29T03:15:00Z",
+      "policy_version": "sha256:9a1c2e4b7d01",
+      "installment": 1833600,
+      "debt_service_ratio": null,
+      "credit": null,
+      "outcome": "incomplete",
+      "rules": ["... seven entries as above ..."]
+    }
+  ]
+}
+```
+
+When credit information was used, `credit` is
+`{"credit_score": 720, "current_days_overdue": 0, "existing_monthly_installments": 0, "source": "test"}`,
+and `debt_service_ratio` is a string such as `"18.34"`.
+
+### `404 Not Found`
+
+Returned for an identifier that does not exist, and for any value that is not a UUID. The body
+does not say which of the two it was.
+
+```json
+{"errors": [{"field": null, "code": "not_found", "message": "Application not found."}]}
+```
+
+## Access
+
+No authentication in this feature (spec Assumptions). Feature 004 FR-013 later requires an
+officer identity and key for the full details returned by `GET /applications/{id}`.
