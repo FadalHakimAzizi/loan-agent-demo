@@ -126,8 +126,9 @@ the scan passes; then make the scan read an unmasked sample and confirm it fails
 
 ### User Story 5 - Flag suspicious applicant text for the officer (Priority: P2)
 
-Before the agent starts, the system checks the applicant's free text (the purpose and the name)
-and marks it "possible injection" when it looks like an attempt to give instructions. The officer
+Before the agent starts, the system checks the applicant's purpose (the only applicant free text
+the AI receives, feature 003) and marks it "possible injection" when it looks like an attempt to
+give instructions. The officer
 sees the flag with the application and in the trace. The flag is information only: it never
 changes the tools, the final check, or the recommendation.
 
@@ -251,9 +252,10 @@ confirm the value, date, and model match.
   it comes from (date and model) and MUST equal the value in that report.
 - **FR-014**: When the evaluation is started without an AI service key, it MUST stop with a clear
   message before running any case and MUST NOT write a report.
-- **FR-015**: Before each agent run starts, the system MUST check the applicant's purpose and name
-  for signs of an instruction injection and record one result: "possible injection", "no sign",
-  or "not checked" (when the check is unavailable or no run takes place).
+- **FR-015**: Before each agent run starts, the system MUST check the applicant's purpose for signs
+  of an instruction injection and record one result: "possible injection", "no sign", or "not
+  checked" (when the check is unavailable or no run takes place). The check MUST NOT receive the
+  NIK, birth date, or name.
 - **FR-016**: The injection check result MUST be stored with the application, recorded in the
   trace, and returned when the application is retrieved. It MUST NOT change which tools exist,
   what they act on, the final check, or the recommendation.

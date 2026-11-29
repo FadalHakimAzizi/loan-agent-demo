@@ -219,9 +219,12 @@ Every other change is refused. "Rejected" and "disbursed" are final.
   identity), and the note if any. The history MUST be append-only.
 - **FR-012**: Retrieving an application (feature 001) MUST include its status history, its
   decision, and its disbursement when they exist.
-- **FR-013**: Every approval, rejection, and disbursement request MUST carry a known officer
-  identity and the secret key of that officer. A request with an unknown identity, a missing key,
-  or a key that belongs to another officer MUST be refused without changing anything.
+- **FR-013**: Every approval, rejection, and disbursement request, and every retrieval of an
+  application's full details (recommendation, policy checks, trace, history), MUST carry a known
+  officer identity and the secret key of that officer. A request with an unknown identity, a
+  missing key, or a key that belongs to another officer MUST be refused without changing or
+  revealing anything. The only view without an officer key is the applicant status view of
+  feature 006.
 - **FR-014**: Applicants and the AI agent MUST NOT be able to approve, reject, or disburse.
 - **FR-015**: Officer notes MUST be treated as data, and NIKs and phone numbers in them MUST be
   masked in logs (same rule as feature 001).
@@ -271,5 +274,6 @@ Every other change is refused. "Rejected" and "disbursed" are final.
 - Decisions are final: an approval or rejection cannot be undone, and a disbursed loan stays
   disbursed.
 - Idempotency keys and status histories are kept for as long as the application exists.
-- The final policy check and identity result used by FR-002 come from feature 003. When no run took
-  place (AI usage limit reached), the policy is treated as not passed, so approval needs a note.
+- The final policy check and identity result used by FR-002 come from feature 003. When no final
+  check exists (no run took place because of the AI usage limit, or the run ended without a valid
+  submission), the policy is treated as not passed, so approval needs a note.

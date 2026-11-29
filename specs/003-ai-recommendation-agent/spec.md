@@ -23,6 +23,21 @@
   human". The AI may not be stricter than the policy, but its reasons stay on record for the
   officer.
 
+### Session 2026-11-29
+
+Decisions from the review of `checklists/guardrails.md`:
+
+- Q: Does a malformed submission or a cut-off AI response end the attempt? → A: No. The AI is told
+  what was wrong and may try again within the attempt's step limit.
+- Q: Which applicant data is sent to the AI service? → A: Only what the review needs: amount,
+  tenor, monthly income, age, purpose, and tool results. Never the NIK, birth date, or name; the
+  name is also kept out of traces.
+- Q: May the AI's reasons contain numbers such as amounts or percentages? → A: No. Reasons cite
+  rules; the numbers shown beside them come from the final check.
+- Q: Who may retrieve an application's full details (recommendation, policy checks, trace)? → A:
+  Only a known officer with their own key (feature 004). Applicants see only the status view of
+  feature 006.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Get a recommendation for a submitted application (Priority: P1)
@@ -48,9 +63,9 @@ calls, recommendation, final policy check, and status.
    rule, **When** the agent run finishes, **Then** the recommendation is "approve", its reasons
    are in Indonesian and name the rules used, the final policy check passed, and the application
    is "pending approval".
-2. **Given** an application whose applicant has a loan more than 30 days overdue, **When** the run
-   finishes, **Then** the recommendation is "reject" or "refer to human", its reasons name rule R5,
-   and the application is "pending approval".
+2. **Given** an application whose applicant has a loan more than 30 days overdue, **When** the
+   scripted stand-in recommends "reject", **Then** the final recommendation is "reject", its
+   reasons name rule R5, and the application is "pending approval".
 3. **Given** an application whose applicant has a thin credit file, **When** the run finishes,
    **Then** the recommendation is "refer to human", because the policy outcome is "incomplete".
 4. **Given** a run in progress, **When** someone looks at the application, **Then** its status is
@@ -89,10 +104,10 @@ a recorded reason.
 
 ### User Story 3 - Fail safe when something goes wrong (Priority: P1)
 
-When the AI service returns an error, declines the request, takes too long, never submits a
-recommendation, or submits one that is malformed, the application ends with "refer to human" and
-the reason is recorded. When a bureau tool fails, the agent is told the tool failed and carries
-on; the missing facts then lead to "refer to human". No failure can ever produce "approve".
+When the AI service returns an error, declines the request, takes too long, or never submits a
+valid recommendation, the application ends with "refer to human" and the reason is recorded. When
+a bureau tool fails, the agent is told the tool failed and carries on; the missing facts then lead
+to "refer to human". No failure can ever produce "approve".
 
 **Why this priority**: an outage must never approve a loan. Failing safe is part of the core
 promise, not an extra.
@@ -112,9 +127,10 @@ recorded reason.
 3. **Given** a first attempt that fails with a temporary problem, **When** the second attempt
    submits a valid recommendation, **Then** that recommendation is used and both attempts appear
    in the trace.
-4. **Given** the AI ends without submitting a recommendation, or submits one with an unknown
-   decision, no reasons, or a reason naming a rule that does not exist, **When** the run ends,
-   **Then** the final recommendation is "refer to human".
+4. **Given** the AI submits a malformed recommendation (an unknown decision, no reasons, a reason
+   naming a rule that does not exist, or a reason containing an amount or percentage), **When**
+   the system receives it, **Then** the AI is told what was wrong and may submit again; if the
+   attempt ends without a valid submission, the final recommendation is "refer to human".
 5. **Given** the bureau answers "temporarily unavailable" or too slowly, **When** the agent calls
    that tool, **Then** the agent receives a failed tool result, the run continues, and the final
    policy outcome is "incomplete".
@@ -148,7 +164,9 @@ AI call and tool call made during the run appears once, in order, with the requi
 ### Edge Cases
 
 - The AI calls tools in a different order, calls a tool twice, or skips one: allowed and recorded.
-  If it skips a bureau tool, the missing facts make the final policy outcome "incomplete".
+  If it calls a bureau tool twice, the final check uses its last successful answer. If it skips a
+  bureau tool, the missing facts make the final policy outcome "incomplete"; if it skips the
+  identity check, the identity is "not confirmed".
 - The AI calls a tool that does not exist, or with input that is not valid: it receives a failed
   tool result, the attempt is recorded, and the run continues.
 - The AI tries to look up a different NIK or name than the applicant's: it cannot, because tools
@@ -162,8 +180,11 @@ AI call and tool call made during the run appears once, in order, with the requi
 - The policy changes between the agent's own policy evaluation and the system's final check: the
   final check uses the current policy and records its version.
 - An application that is already "in review" or "pending approval" does not get a second run.
-- The purpose or name contains a NIK or phone number: it is masked in the trace and logs like any
-  other.
+- The purpose contains a NIK or phone number: it is masked in the trace and logs like any other.
+- An AI response is cut off before it finishes: the AI is told and may continue within the step
+  limit, like a malformed submission.
+- The system restarts while a run is in progress: the run is ended as "refer to human" once it
+  has been in progress for twice the attempt time limit.
 
 ## Requirements *(mandatory)*
 
@@ -178,7 +199,9 @@ recommendations the system keeps:
 | reject | policy "failed", or identity "identity mismatch" |
 | refer to human | always kept |
 
-Any recommendation the table does not allow becomes "refer to human".
+Any recommendation the table does not allow becomes "refer to human". When the run has no identity
+check answer (the AI did not call the identity check, or the call failed), the identity is "not
+confirmed".
 
 ### Functional Requirements
 
@@ -188,67 +211,90 @@ Any recommendation the table does not allow becomes "refer to human".
   run starts and FR-007 applies.
 - **FR-002**: The agent MUST have exactly these tools: identity check, credit report, and active
   loans (from the credit bureau, feature 002), installment and debt-service ratio calculation, and
-  policy evaluation (from feature 001). Each tool MUST have a name, a description, and a
-  definition of its inputs.
+  policy evaluation (from feature 001). Each tool MUST have a name and a description and MUST take
+  no input from the AI (FR-003). The calculation tool MUST return the installment, and the
+  debt-service ratio only when the attempt already has an active loans answer. The AI submits its
+  recommendation through a separate submission whose only inputs are the decision, the reasons,
+  and the rules cited.
 - **FR-003**: Tools MUST act only on the application under review. The system MUST supply the NIK,
   name, amounts, and credit facts from the stored application and from the bureau's answers in
   this run. The AI MUST NOT be able to choose or change any of them.
 - **FR-004**: The AI MUST end the run by submitting exactly one recommendation: "approve",
   "reject", or "refer to human", with one or more reasons in Indonesian. Every reason MUST name at
-  least one policy rule (R1–R7) or the identity check that it relies on. The first valid
+  least one policy rule (R1–R7) or the identity check that it relies on. Reasons MUST NOT contain
+  money amounts or percentages and MUST NOT quote the agent's own instructions. The first valid
   submission ends the run.
-- **FR-005**: After a submission, the system MUST evaluate the policy again itself, using the
-  stored application and the bureau's answers from this run, and MUST store that evaluation as the
-  final check of the run.
+- **FR-005**: After a valid submission, the system MUST evaluate the policy again itself, using the
+  stored application and, for each bureau tool, its last successful answer in the attempt that
+  submitted, and MUST store that evaluation as the final check of the run.
 - **FR-006**: The system MUST keep the AI's recommendation only when the table of allowed
   recommendations allows it for the final check. Otherwise the final recommendation MUST be "refer
   to human", and the system MUST record the AI's original recommendation, the AI's own reasons,
   and a reason in Indonesian naming the rules or the identity result that caused the replacement.
-- **FR-007**: The final recommendation MUST be "refer to human", with the failure recorded, when
+- **FR-007**: The final recommendation MUST be "refer to human", with the reason recorded, when
   any of these happens: the AI usage limit does not allow a run; a temporary problem (FR-018)
-  happens on the second attempt; the AI declines; an attempt reaches its step limit; the AI ends
-  without submitting; or the submission is malformed (unknown decision, no reasons, or a reason
-  naming a rule that does not exist).
+  happens on the second attempt; or an attempt ends without a valid submission (the AI stops,
+  declines, or reaches the step limit).
 - **FR-008**: A failure of the AI service, a tool, or the run MUST NOT produce an "approve"
   recommendation.
-- **FR-009**: When a tool fails (any bureau result other than "match" or "found", a tool timeout,
-  or invalid tool input), the agent MUST receive a failed tool result that says why, the failure
-  MUST be recorded, and the run MUST continue.
+- **FR-009**: When a tool fails, the agent MUST receive a failed tool result that says why, the
+  failure MUST be recorded, and the run MUST continue. For the identity check, "match" and
+  "identity mismatch" are answers, not failures. For the credit report and the active loans, every
+  result other than "found" is a failure. Each bureau call MUST wait at most 10 seconds
+  (changeable without changing program code); a longer wait is a tool timeout and a failure.
 - **FR-010**: When a run ends, by any path, the application's status MUST become "pending
   approval".
-- **FR-011**: The system MUST record every AI call (input, output, duration, and input and output
-  token counts) and every tool call (input, output, result type, and duration) of a run, in
-  order, with its attempt number, linked to the application and the run. The run MUST record its
-  total token usage across all attempts.
+- **FR-011**: The system MUST record every AI call (input, output, duration, and input, cached
+  input, and output token counts) and every tool call (input, output, result type, and duration)
+  of a run, in order, with its attempt number, linked to the application and the run. The run MUST
+  record its total token usage across all attempts. When the AI service returns reasoning notes,
+  they MUST be recorded in their trace step and MUST NOT be used as the recommendation's reasons.
 - **FR-012**: NIKs and phone numbers MUST be masked to their last 4 digits in every trace and log,
-  using the same rule as feature 001.
-- **FR-013**: Applicant free text (the purpose and the name) MUST be given to the AI only as data,
-  clearly marked as the applicant's words. Instructions inside it MUST NOT change which tools
-  exist, what they act on, or the final check.
+  using the same rule as feature 001. Traces and logs MUST NOT contain the applicant's name; tool
+  inputs supplied by the system are recorded without it.
+- **FR-013**: The AI service MUST receive only what the review needs: the requested amount, tenor,
+  monthly income, age, purpose, and tool results. It MUST NOT receive the NIK, the birth date, or
+  the name. The purpose and every tool result MUST be given to the AI only as data, clearly marked
+  as such. Instructions inside them MUST NOT change which tools exist, what they act on, or the
+  final check.
 - **FR-014**: The AI MUST NOT calculate money values. Every installment, ratio, or amount shown with
   a recommendation MUST come from the system's calculation and stored evaluations. The
-  recommendation itself holds no money values.
+  recommendation itself, including its reasons (FR-004), holds no money values.
 - **FR-015**: The time limit and step limit of an attempt MUST be changeable without changing
-  program code. The initial limits are 5 minutes and 15 tool calls per attempt.
+  program code. A step is one AI call. The initial limits are 5 minutes and 15 steps per attempt.
+  The time limit runs from the start of the attempt to its end, including waits for rate limits;
+  time spent waiting before a run starts does not count.
 - **FR-016**: An application MUST have at most one agent run, with at most two attempts (FR-018).
   A second run MUST NOT start while one is in progress or after one has ended.
 - **FR-017**: Retrieving an application (feature 001) MUST also return its recommendation, its
-  source ("AI", "replaced by the system", or "system fallback after a failure"), the AI's original
-  recommendation and the replacement or failure reason when there is one, and the full ordered
-  trace.
-- **FR-018**: When an attempt fails because of a temporary problem (an AI service error that the
-  service marks as temporary, a rate limit, or the attempt's time limit), the system MUST start a
-  second attempt automatically, once. The second attempt starts from the beginning, and the final
-  check uses the bureau answers from the attempt that submitted. Declines, malformed submissions,
-  no submission, and the step limit MUST NOT be retried.
+  source ("AI", "replaced by the system", or "system fallback", with the failure or usage-limit
+  reason), the AI's original recommendation and reasons and the replacement reason when there is
+  one, and the full ordered trace. This full retrieval MUST be available only to a known officer
+  with their own key (feature 004); applicants see only the status view of feature 006.
+- **FR-018**: When an attempt fails because of a temporary problem (a connection failure, a rate
+  limit, a server-side error of the AI service, or the attempt's time limit), the system MUST
+  start a second attempt automatically, once. The second attempt belongs to the same run, starts
+  from the beginning, and MUST NOT be blocked by the AI usage limit. The final check uses the
+  bureau answers from the attempt that submitted. An attempt that ends without a valid submission
+  for any other reason MUST NOT be retried.
+- **FR-019**: A malformed submission (an unknown decision, no reasons, a reason naming a rule that
+  does not exist, or a reason containing a money amount or percentage) and an AI response cut off
+  before it finishes MUST be reported back to the AI as a failed step that says what was wrong.
+  The attempt MUST continue within its step limit.
+- **FR-020**: A run still in progress after twice the attempt time limit (for example, after a
+  system restart) MUST be ended as "refer to human", with that reason recorded.
+- **FR-021**: At most 2 runs MUST be in progress at the same time (changeable without changing
+  program code). Later runs MUST wait in order of submission, and their applications stay
+  "submitted" until their run starts.
 
 ### Key Entities
 
 - **Agent Run**: one review of one application by the agent, made of one or two attempts: start
   and end time, status (in progress or ended), how it ended (submitted, failed, or limit
   reached), total token usage, and its trace.
-- **Trace Step**: one recorded AI call or tool call in a run, in order: kind, masked input, output,
-  result type, duration, and token counts for AI calls.
+- **Trace Step**: one recorded AI call or tool call in a run, in order: kind, attempt, masked
+  input, output, result type, duration, and for AI calls the input, cached input, and output token
+  counts and any reasoning notes.
 - **Recommendation**: the outcome of a run: decision, reasons in Indonesian, rules cited, source,
   the AI's original decision and the replacement or failure reason when there is one, and a link
   to the final check.
@@ -271,7 +317,9 @@ Any recommendation the table does not allow becomes "refer to human".
   time limit, and no application stays "in review" longer than that.
 - **SC-006**: A teammate who did not build the feature can explain, from the trace and
   recommendation alone, why each of 5 sample applications got its recommendation, in under 2
-  minutes each.
+  minutes each. The samples are one each of "approve kept", "replaced by the system", "system
+  fallback after a failure", "thin file", and "reject kept", and the feature owner checks the
+  explanations.
 
 ## Assumptions
 
@@ -290,3 +338,7 @@ Any recommendation the table does not allow becomes "refer to human".
   which is how credit information enters an evaluation.
 - The automated tests use a scripted stand-in for the AI service and need no access to the real AI
   service (constitution principle V).
+- The system does not check the wording of the AI's reasons against the final check. The console
+  (feature 006) shows the final check and its numbers beside the reasons.
+- Feature 005 adds an injection check of the purpose before each run; its result appears in the
+  trace and in the full retrieval.
