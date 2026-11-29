@@ -34,12 +34,12 @@ One row per run of the policy for an application. Append-only [FR-010].
 | `sequence` | `INTEGER` | 1 for the evaluation at submission, then 2, 3, …; unique together with `application_id` |
 | `evaluated_at` | `TIMESTAMPTZ` | When the evaluation ran |
 | `policy_version` | `VARCHAR(40)` | `sha256:` plus 12 hex digits [FR-012] |
-| `monthly_interest_rate` | `NUMERIC(7,6)` | The policy rate used, for example `0.015000` |
-| `installment` | `NUMERIC(15,0)` | Annuity installment rounded up to the rupiah [FR-004] |
-| `debt_service_ratio` | `NUMERIC(12,8)`, nullable | `(existing + installment) / income`, stored with 8 decimals; null when existing installments are unknown or income is 0 [FR-005] |
+| `monthly_interest_rate` | `NUMERIC` | The policy rate used, recorded without rounding |
+| `installment` | `NUMERIC(16,0)` | Annuity installment rounded up to the rupiah [FR-004]. A one-month application at the highest supported rate can produce an installment up to twice the principal. |
+| `debt_service_ratio` | `NUMERIC(44,28)`, nullable | `(existing + installment) / income`. Allows 16 integer digits for low positive incomes. Null when existing installments are unknown or income is 0 [FR-005]. |
 | `credit_score` | `INTEGER`, nullable | 300–850 when present [FR-008] |
-| `current_days_overdue` | `INTEGER`, nullable | `>= 0` when present |
-| `existing_monthly_installments` | `NUMERIC(15,0)`, nullable | `>= 0` when present |
+| `current_days_overdue` | `INTEGER`, nullable | 0–2,147,483,647 when present |
+| `existing_monthly_installments` | `NUMERIC(15,0)`, nullable | 0–999,999,999,999,999 whole rupiah when present |
 | `credit_source` | `VARCHAR(20)`, nullable | `test` or `bureau`; null when no credit information was used |
 | `outcome` | `VARCHAR(12)` | `passed`, `failed`, or `incomplete` [FR-007] |
 

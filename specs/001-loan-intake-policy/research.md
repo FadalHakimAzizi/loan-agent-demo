@@ -39,14 +39,15 @@ section 5, constitution principle VII). No item is left as NEEDS CLARIFICATION.
 ### 2. Money with `Decimal`, compared without division
 
 - **Decision**: amounts are whole rupiah. The API accepts and returns them as JSON integers and
-  converts them to `Decimal` at the edge. The installment uses the annuity formula
-  `P × r / (1 − (1 + r)^−n)` with a 28-digit `localcontext`, then
-  `quantize(Decimal("1"), rounding=ROUND_CEILING)`. When `r = 0`, the installment is `P / n`,
-  rounded up. Rule R3 compares `existing + installment <= max_ratio × income`, which needs no
-  division. The ratio itself (`(existing + installment) / income`) is only for display: it is
-  stored with 8 decimal places and shown with 2 decimals, rounded half up.
+  converts them to `Decimal` at the edge. The installment uses the equivalent annuity formula
+  `P × r × (1 + r)^n / ((1 + r)^n − 1)`. Compute the numerator and denominator exactly and add a
+  rupiah to the whole quotient when there is a remainder. For `r = 0`, do the same for `P / n`.
+  Rule R3 compares `existing + installment <= max_ratio × income`, which needs no division.
+  Use a 28-digit context for the ratio, store up to 28 fractional places, and show the percentage
+  with 2 decimals rounded half up.
 - **Rationale**: FR-004 (rounding up), FR-005 (compare the unrounded ratio), and FR-015 (one
-  rounding step). Comparing by multiplication makes the decision exact.
+  rounding step). Exact intermediates prevent a tiny remainder from vanishing before the ceiling
+  is applied. Comparing by multiplication makes the rule decision exact.
 - **Alternatives considered**: `float` (forbidden by constitution I); storing amounts as integer
   cents (rupiah has no practical sub-unit); comparing the rounded ratio (violates FR-005).
 
@@ -67,8 +68,10 @@ section 5, constitution principle VII). No item is left as NEEDS CLARIFICATION.
 ### 4. Evaluation results in relational tables
 
 - **Decision**: three tables: `applications`, `evaluations`, and `rule_results` (seven rows per
-  evaluation). The code exposes only insert and read functions; there is no update or delete path
-  for evaluations (FR-010).
+  evaluation). Application creation and its first evaluation commit together. Later evaluations
+  lock the application row before allocating their sequence. The code exposes insert and read
+  operations for evaluations (FR-010). Migration `0002` widens the derived numeric columns while
+  keeping the input bounds and existing migration history.
 - **Rationale**: easy to query and to explain ("one row per rule"). Each rule row holds the
   compared value, the threshold, the result, and the reason (FR-006).
 - **Alternatives considered**: one JSON column per evaluation (harder to query and to constrain);

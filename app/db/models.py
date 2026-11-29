@@ -27,9 +27,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-
-MAX_MONEY = 999_999_999_999_999  # the largest value NUMERIC(15,0) can hold
-MAX_TENOR_MONTHS = 600
+from app.domain.limits import MAX_MONEY, MAX_TENOR_MONTHS
 
 
 class Application(Base):
@@ -96,9 +94,9 @@ class Evaluation(Base):
     sequence: Mapped[int] = mapped_column(Integer)
     evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     policy_version: Mapped[str] = mapped_column(String(40))
-    monthly_interest_rate: Mapped[Decimal] = mapped_column(Numeric(7, 6))
-    installment: Mapped[Decimal] = mapped_column(Numeric(15, 0))
-    debt_service_ratio: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))
+    monthly_interest_rate: Mapped[Decimal] = mapped_column(Numeric())
+    installment: Mapped[Decimal] = mapped_column(Numeric(16, 0))
+    debt_service_ratio: Mapped[Decimal | None] = mapped_column(Numeric(44, 28))
     credit_score: Mapped[int | None] = mapped_column(Integer)
     current_days_overdue: Mapped[int | None] = mapped_column(Integer)
     existing_monthly_installments: Mapped[Decimal | None] = mapped_column(Numeric(15, 0))

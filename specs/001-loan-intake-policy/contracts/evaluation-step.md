@@ -21,8 +21,8 @@ evaluate_application(session, application_id, credit_info) -> EvaluationResult
 | Field | Type | Rule |
 |---|---|---|
 | `credit_score` | integer or `None` | 300–850 when present; `None` means a thin file |
-| `current_days_overdue` | integer or `None` | `>= 0` when present |
-| `existing_monthly_installments` | `Decimal` or `None` | Whole rupiah, `>= 0` when present |
+| `current_days_overdue` | integer or `None` | 0–2,147,483,647 when present |
+| `existing_monthly_installments` | `Decimal` or `None` | 0–999,999,999,999,999 whole rupiah when present |
 | `source` | `"test"` or `"bureau"` | Where the facts came from |
 
 ## Behaviour
@@ -32,8 +32,9 @@ evaluate_application(session, application_id, credit_info) -> EvaluationResult
    stored.
 3. Run the pure `evaluate()` with the stored application, its stored `application_date`, the
    credit information, and the policy.
-4. Insert a new evaluation with the next `sequence`, and its seven rule results. Earlier
-   evaluations are never changed.
+4. Insert a new evaluation with the next `sequence` and its seven rule results. Lock the
+   application row while allocating that sequence so simultaneous evaluations each append once.
+   Earlier evaluations stay as recorded.
 5. Return the result.
 
 The same inputs and policy version always give the same calculations and rule results (FR-014).

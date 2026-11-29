@@ -120,11 +120,11 @@ Return an application with all its evaluations, oldest first.
 }
 ```
 
-When credit information was used, `credit` is
-`{"credit_score": 720, "current_days_overdue": 0, "existing_monthly_installments": 0, "source": "test"}`,
-and `debt_service_ratio_percent` is a percentage as a string with two decimals, such as `"18.34"`.
-The stored value (data-model.md `evaluations.debt_service_ratio`) is the fraction, for example
-`0.18336000`.
+When credit information was used, `credit` contains the available facts and their source, for
+example `{"credit_score": 720, "current_days_overdue": 0, "existing_monthly_installments": 0, "source": "test"}`.
+Individual facts can be null. The ratio is calculated when existing installments are known and
+income is positive. `debt_service_ratio_percent` is then a string with two decimals, such as
+`"18.34"` for a stored fraction of `0.18336`. Otherwise the ratio is null.
 
 ### `404 Not Found`
 

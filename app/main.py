@@ -1,8 +1,6 @@
 """The FastAPI application.
 
-Routers are added by the user stories (POST and GET /applications). This module also owns the
-validation error handler, which answers 422 without ever echoing submitted values (research.md
-decision 6).
+The validation error handler answers 422 without echoing submitted values (research.md decision 6).
 """
 
 from collections.abc import Sequence
@@ -12,12 +10,14 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.applications import router as applications_router
 from app.api.errors import error_item
+from app.domain.masking import mask_text
 
 
 def _field_name(location: Sequence[Any]) -> str | None:
     """("body", "nik") -> "nik"; ("body",) -> None. The first part is where the value came from."""
-    parts = [str(part) for part in location[1:]]
+    parts = [mask_text(str(part)) for part in location[1:]]
     return ".".join(parts) or None
 
 
@@ -34,6 +34,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 def create_app() -> FastAPI:
     application = FastAPI(title="Demo Lending API")
     application.add_exception_handler(RequestValidationError, validation_error_handler)
+    application.include_router(applications_router)
     return application
 
 

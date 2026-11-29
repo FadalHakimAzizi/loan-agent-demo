@@ -107,6 +107,7 @@ app/
 │   ├── __init__.py
 │   ├── money.py             # annuity installment, debt-service ratio
 │   ├── dates.py             # WIB application date, age in completed years, last installment date
+│   ├── limits.py            # input bounds shared by validation and storage
 │   ├── policy.py            # Policy model, load_policy(), policy version hash
 │   ├── rules.py             # R1–R7, evaluate() -> EvaluationResult
 │   ├── reasons.py           # Indonesian reasons and number formatting

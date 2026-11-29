@@ -31,3 +31,22 @@ than a preview model. Sequential tool calls are enough for our loop and are simp
 
 Prices and limits were read on 2026-11-25 from Groq's models, rate limits, and prompt caching
 documentation.
+
+## 2026-11-29: Round the annuity using its exact remainder
+
+Use `Decimal` to compute the exact annuity numerator and denominator. Add one rupiah to the
+whole quotient when there is a remainder. A fixed-precision division followed by a ceiling can
+lose a tiny positive remainder and round down a whole rupiah.
+
+## 2026-11-29: Give calculated values their own storage bounds
+
+Migration `0002` widens the installment and ratio columns and records the policy rate without
+rounding. Restricting inputs to the old output columns would reject valid submissions that need
+to be stored and evaluated against policy, including submissions that fail it.
+
+## 2026-11-29: Serialize evaluation writes by application
+
+Lock the application row while allocating the next evaluation sequence. Relying on the unique
+constraint alone would require retrying one of two evaluations that read the same previous
+sequence. A row lock lets both append successfully and leaves evaluations for other applications
+independent.
