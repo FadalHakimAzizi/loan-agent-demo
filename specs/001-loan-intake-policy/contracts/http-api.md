@@ -88,7 +88,9 @@ Returned when the policy file is invalid or cannot be read (FR-013). Nothing is 
 
 ## `GET /applications/{id}`
 
-Return an application with all its evaluations, oldest first.
+Return an application with all its evaluations in sequence order, oldest first. The response
+includes only the last four digits of the NIK. NIKs and phone numbers in the name and purpose
+are masked for display while the stored application keeps the submitted text.
 
 ### `200 OK`
 

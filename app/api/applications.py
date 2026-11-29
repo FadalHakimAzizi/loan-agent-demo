@@ -1,15 +1,21 @@
-"""The HTTP endpoint for a new loan application."""
+"""HTTP endpoints for submitting and reviewing loan applications."""
 
 from datetime import datetime
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.api.errors import error_response
-from app.api.schemas import ApplicationCreate, ApplicationCreatedOut, EvaluationOut
-from app.applications import FutureBirthDate, submit_application
+from app.api.errors import error_response, not_found_response
+from app.api.schemas import ApplicationCreate, ApplicationCreatedOut, ApplicationOut, EvaluationOut
+from app.applications import (
+    ApplicationNotFound,
+    FutureBirthDate,
+    get_application,
+    submit_application,
+)
 from app.clock import get_now
 from app.db.session import get_session
 
@@ -34,3 +40,23 @@ def create_application(
         application_date=application.application_date,
         evaluation=EvaluationOut.from_record(evaluation),
     )
+
+
+@router.get(
+    "/applications/{id}",
+    response_model=ApplicationOut,
+    responses={404: {"description": "Application not found."}},
+)
+def read_application(
+    id: str, session: Annotated[Session, Depends(get_session)]
+) -> ApplicationOut | JSONResponse:
+    try:
+        application_id = UUID(id)
+    except ValueError:
+        return not_found_response()
+
+    try:
+        application = get_application(session, application_id)
+    except ApplicationNotFound:
+        return not_found_response()
+    return ApplicationOut.from_record(application)

@@ -50,3 +50,9 @@ Lock the application row while allocating the next evaluation sequence. Relying 
 constraint alone would require retrying one of two evaluations that read the same previous
 sequence. A row lock lets both append successfully and leaves evaluations for other applications
 independent.
+
+## 2026-11-29: Mask identifiers in application responses
+
+Mask the NIK field and identifiers embedded in the name or purpose when building the retrieval
+response. Masking only the dedicated field would expose the same NIK if it appeared in free text.
+Masking before storage would alter the application used for later identity checks and review.

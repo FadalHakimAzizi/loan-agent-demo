@@ -1,7 +1,7 @@
 """HTTP request validation and response models for application intake."""
 
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
@@ -9,8 +9,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.db.models import Evaluation
+from app.db.models import Application, Evaluation
 from app.domain.limits import MAX_MONEY, MAX_TENOR_MONTHS
+from app.domain.masking import mask_nik, mask_text
 from app.domain.reasons import RuleValues, format_percent_number, ratio_as_percentage
 from app.domain.rules import ApplicationInput
 
@@ -114,3 +115,67 @@ class ApplicationCreatedOut(BaseModel):
     status: str
     application_date: date
     evaluation: EvaluationOut
+
+
+class CreditOut(BaseModel):
+    credit_score: int | None
+    current_days_overdue: int | None
+    existing_monthly_installments: int | None
+    source: str
+
+
+class EvaluationDetailOut(EvaluationOut):
+    evaluated_at: datetime
+    credit: CreditOut | None
+
+    @classmethod
+    def from_record(cls, evaluation: Evaluation) -> "EvaluationDetailOut":
+        credit = None
+        if evaluation.credit_source is not None:
+            existing = evaluation.existing_monthly_installments
+            credit = CreditOut(
+                credit_score=evaluation.credit_score,
+                current_days_overdue=evaluation.current_days_overdue,
+                existing_monthly_installments=int(existing) if existing is not None else None,
+                source=evaluation.credit_source,
+            )
+        return cls(
+            **EvaluationOut.from_record(evaluation).model_dump(),
+            evaluated_at=evaluation.evaluated_at,
+            credit=credit,
+        )
+
+
+class ApplicationOut(BaseModel):
+    id: UUID
+    status: str
+    full_name: str
+    nik_masked: str
+    birth_date: date
+    monthly_income: int
+    requested_amount: int
+    tenor_months: int
+    purpose: str
+    submitted_at: datetime
+    application_date: date
+    evaluations: list[EvaluationDetailOut]
+
+    @classmethod
+    def from_record(cls, application: Application) -> "ApplicationOut":
+        return cls(
+            id=application.id,
+            status=application.status,
+            full_name=mask_text(application.full_name),
+            nik_masked=mask_nik(application.nik),
+            birth_date=application.birth_date,
+            monthly_income=int(application.monthly_income),
+            requested_amount=int(application.requested_amount),
+            tenor_months=application.tenor_months,
+            purpose=mask_text(application.purpose),
+            submitted_at=application.submitted_at,
+            application_date=application.application_date,
+            evaluations=[
+                EvaluationDetailOut.from_record(evaluation)
+                for evaluation in application.evaluations
+            ],
+        )

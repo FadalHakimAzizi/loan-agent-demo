@@ -67,3 +67,11 @@ def evaluate_application(
         session.rollback()
         raise
     return result
+
+
+def get_application(session: Session, application_id: UUID) -> Application:
+    """Read the application and its stored history in evaluation sequence order."""
+    application = load_application(session, application_id)
+    if application is None:
+        raise ApplicationNotFound
+    return application

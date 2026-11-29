@@ -112,12 +112,12 @@ alone shows which rules failed and why.
 
 ### Tests for User Story 2 ⚠️ write first, see them fail
 
-- [ ] T034 [P] [US2] Write API tests in `tests/api/test_get_application.py`: `GET /applications/{id}` returns `nik_masked` and never the full NIK; every evaluation appears oldest first with its sequence, time, policy version, installment, `debt_service_ratio_percent` (a string with two decimals when the ratio can be calculated; null when income is zero or existing installments are missing), credit block, outcome, and seven rules with reasons; an unknown UUID and a value that is not a UUID both give the same 404 body (spec User Story 2, FR-011)
+- [X] T034 [P] [US2] Write API tests in `tests/api/test_get_application.py`: `GET /applications/{id}` returns `nik_masked` and never the full NIK; every evaluation appears oldest first with its sequence, time, policy version, installment, `debt_service_ratio_percent` (a string with two decimals when the ratio can be calculated; null when income is zero or existing installments are missing), credit block, outcome, and seven rules with reasons; an unknown UUID and a value that is not a UUID both give the same 404 body (spec User Story 2, FR-011)
 
 ### Implementation for User Story 2
 
-- [ ] T035 [US2] Add the response models `ApplicationOut` (with `nik_masked` built by `mask_nik()` from data-model.md `applications.nik`) and `EvaluationDetailOut` (with the credit block) to `app/api/schemas.py`, as in `contracts/http-api.md`
-- [ ] T036 [US2] Implement `get_application()` in `app/applications.py` and the `GET /applications/{id}` route in `app/api/applications.py`, answering 404 `not_found` for unknown or malformed identifiers, so that T034 passes
+- [X] T035 [US2] Add the response models `ApplicationOut` (with `nik_masked` built by `mask_nik()` from data-model.md `applications.nik`) and `EvaluationDetailOut` (with the credit block) to `app/api/schemas.py`, as in `contracts/http-api.md`
+- [X] T036 [US2] Implement `get_application()` in `app/applications.py` and the `GET /applications/{id}` route in `app/api/applications.py`, answering 404 `not_found` for unknown or malformed identifiers, so that T034 passes
 
 **Checkpoint**: User Stories 1 and 2 both work on their own.
 
