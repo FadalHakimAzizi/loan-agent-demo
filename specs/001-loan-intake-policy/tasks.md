@@ -168,10 +168,11 @@ confirm only the new evaluation reflects it and records the new version.
 
 **Purpose**: Documentation, study notes, and the checks required before a pull request.
 
-- [ ] T043 [P] Add design-note entries to `docs/design-notes.md` for: comparing the ratio by multiplication, reading the policy on every evaluation with a content-hash version, the masking formatter, and validation errors without input values (AGENTS.md section 8)
-- [ ] T044 [P] Write `notes/001-penjelasan.md` in Indonesian (gitignored): what was built and how the parts connect, key files and functions, trade-offs and production changes, 5 interview questions with short answers, and one small change for the humans to make by hand (AGENTS.md section 8)
+- [X] T043 [P] Add design-note entries to `docs/design-notes.md` for: comparing the ratio by multiplication, reading the policy on every evaluation with a content-hash version, the masking formatter, and validation errors without input values (AGENTS.md section 8)
+- [X] T044 [P] Write `notes/001-penjelasan.md` in Indonesian (gitignored): what was built and how the parts connect, key files and functions, trade-offs and production changes, 5 interview questions with short answers, and one small change for the humans to make by hand (AGENTS.md section 8)
 - [ ] T045 Follow `quickstart.md` end to end (docker compose, migrations, dev server, the five checks) and fix anything that does not match. Also: time 20 submissions against the dev server and record that at least 19 answer within 2 seconds (spec SC-006); and ask the teammate to explain 5 retrieved sample records, recording whether each took under 1 minute (spec SC-003)
-- [ ] T046 Run `uv run ruff check`, `uv run ruff format --check`, and `uv run pytest` (configured in `pyproject.toml`) with no AI service key set, and keep the real output for the pull request description (AGENTS.md section 4)
+  - The local quickstart and 20-submission timing check passed on 2026-12-03. Five masked records are available for the independent review, which is pending.
+- [X] T046 Run `uv run ruff check`, `uv run ruff format --check`, and `uv run pytest` (configured in `pyproject.toml`) with no AI service key set, and keep the real output for the pull request description (AGENTS.md section 4)
 - [ ] T047 Push the branch and confirm the workflow in `.github/workflows/ci.yml` passes on it
 
 ---

@@ -12,14 +12,17 @@ How to run the feature and check that it works. Request and response formats are
 ## Setup
 
 ```bash
-cp .env.example .env            # PowerShell: Copy-Item .env.example .env
+cp .env.example .env            # First setup only. PowerShell: Copy-Item .env.example .env
                                 # then set POSTGRES_PASSWORD in .env (and the same value in both URLs)
 docker compose up -d            # PostgreSQL 17, plus the test database on first start;
                                 # stops with a clear message if POSTGRES_PASSWORD is not set
-uv sync                         # installs the project and the dev group
+uv sync --locked                # installs the locked project and dev dependencies
 uv run alembic upgrade head     # creates the tables
 uv run fastapi dev app/main.py  # http://127.0.0.1:8000, interactive docs at /docs
 ```
+
+If the FastAPI CLI reports a character encoding error in Windows PowerShell, set
+`$env:PYTHONUTF8 = "1"` before starting it.
 
 ## Check the main flow
 
@@ -44,16 +47,17 @@ uv run fastapi dev app/main.py  # http://127.0.0.1:8000, interactive docs at /do
 2. Retrieve it with `GET /applications/{id}`. Expected: `nik_masked` is `************1234`, and
    one evaluation with seven rules (User Story 2).
 
-3. Send the same body with `"nik":"1234567890123456"`. Expected: `422` with
+3. Send the same body with `"nik":"001234567890123"`. Expected: `422` with
    `{"field":"nik","code":"nik_format",...}`, the NIK does not appear in the response, and
    nothing is stored (User Story 1, scenario 5).
 
 4. Send a body with an extra `"credit_score": 850`. Expected: `422` with `extra_forbidden` for
    `credit_score` (Edge Cases).
 
-5. Edit `max_debt_service_ratio` in `config/policy.yaml` and evaluate again through the internal
-   step (a test does this). Expected: the new evaluation shows a new `policy_version`; the old
-   one is unchanged (User Story 4).
+5. Run `uv run pytest tests/api/test_policy_changes.py::test_policy_edit_changes_only_new_evaluations`.
+   The test changes `max_debt_service_ratio` in a temporary policy file and reevaluates the
+   application. Earlier evaluations keep their original results and the new one records a new
+   `policy_version` (User Story 4).
 
 ## Run the checks
 

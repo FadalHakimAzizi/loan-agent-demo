@@ -62,3 +62,22 @@ Masking before storage would alter the application used for later identity check
 Wrap the existing application and Uvicorn formatters before serving requests. Masking after
 formatting covers interpolated arguments and tracebacks. Installing only a root handler would
 miss Uvicorn's access records, which use their own handler.
+
+## 2026-12-03: Compare the debt-service ratio before division
+
+Compare existing installments plus the new installment with the policy limit multiplied by
+monthly income. Comparing a rounded percentage can treat a ratio slightly above the limit as
+equal to it. Multiplication keeps the rule exact and leaves rounding to the displayed percentage.
+
+## 2026-12-03: Read and version the policy on each evaluation
+
+Read the policy file for each evaluation and derive a version from the validated values. A
+startup cache would require a restart to apply an edit. A manually maintained version number
+could stay the same after a change. Saving the content hash with each evaluation preserves the
+version that produced its results.
+
+## 2026-12-03: Return validation codes without echoing values
+
+Build HTTP 422 responses from field names, error codes, and validation messages. Returning
+FastAPI's default error payload would include submitted values. The shared response keeps
+enough detail to identify the field and lets the console translate the stable error codes.
