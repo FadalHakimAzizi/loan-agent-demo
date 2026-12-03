@@ -154,11 +154,11 @@ confirm only the new evaluation reflects it and records the new version.
 
 ### Tests for User Story 4 ⚠️ write first, see them fail
 
-- [ ] T041 [P] [US4] Write API tests in `tests/api/test_policy_changes.py` using the `policy_file` fixture: User Story 4 scenario 1 (the maximum ratio changed from 40% to 35% makes a 38% application fail R3, with a new policy version, while the earlier evaluation keeps its version and thresholds, SC-004); scenario 2 (a minimum age above the maximum makes `POST /applications` answer 503 `policy_invalid` and `evaluate_application()` raise `PolicyError`, with nothing stored)
+- [X] T041 [P] [US4] Write API tests in `tests/api/test_policy_changes.py` using the `policy_file` fixture. Lowering the ratio limit from 40% to 35% makes a 38% application fail R3 under a new policy version and preserves the earlier evaluations (SC-004). An invalid, missing, or unreadable file gives HTTP 503. An invalid policy causes the internal evaluation step to raise `PolicyError` and leaves storage unchanged. Cover exact decimal versioning in `tests/unit/test_policy.py`.
 
 ### Implementation for User Story 4
 
-- [ ] T042 [US4] Register a `PolicyError` handler in `app/main.py` that logs the field and problem and returns HTTP 503 with the `policy_invalid` body of `contracts/http-api.md`, so that T041 passes (spec FR-013; policy loading on every call is done by T032)
+- [X] T042 [US4] Register a `PolicyError` handler in `app/main.py` that logs the problem and returns HTTP 503 with the `policy_invalid` body of `contracts/http-api.md`. Handle UTF-8 decoding errors as policy errors and preserve decimal digits when generating the policy version in `app/domain/policy.py` (FR-012, FR-013).
 
 **Checkpoint**: all four user stories work on their own.
 

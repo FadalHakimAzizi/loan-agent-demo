@@ -22,7 +22,12 @@ from app.db.session import get_session
 router = APIRouter()
 
 
-@router.post("/applications", response_model=ApplicationCreatedOut, status_code=201)
+@router.post(
+    "/applications",
+    response_model=ApplicationCreatedOut,
+    status_code=201,
+    responses={503: {"description": "The lending policy is invalid or unavailable."}},
+)
 def create_application(
     data: ApplicationCreate,
     session: Annotated[Session, Depends(get_session)],

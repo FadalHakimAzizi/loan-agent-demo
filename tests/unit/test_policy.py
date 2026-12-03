@@ -1,6 +1,6 @@
 """Loading and validating the policy file (spec FR-012, FR-013; contracts/policy-file.md)."""
 
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 import pytest
@@ -164,3 +164,17 @@ def test_version_is_the_same_for_equal_values_written_differently(tmp_path):
     plain = load_policy(write_policy(tmp_path, {"max_debt_service_ratio": '"0.4"'}))
     padded = load_policy(write_policy(tmp_path, {"max_debt_service_ratio": '"0.40"'}))
     assert policy_version(plain) == policy_version(padded)
+
+
+def test_version_uses_all_decimal_digits_independently_of_the_decimal_context(tmp_path: Path):
+    first = load_policy(
+        write_policy(tmp_path, {"max_debt_service_ratio": '"0.412345678901234567890123456781"'})
+    )
+    second = load_policy(
+        write_policy(tmp_path, {"max_debt_service_ratio": '"0.412345678901234567890123456782"'})
+    )
+    version = policy_version(first)
+    assert version != policy_version(second)
+
+    with localcontext(prec=6):
+        assert policy_version(first) == version

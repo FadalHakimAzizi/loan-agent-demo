@@ -70,6 +70,8 @@ def load_policy(path: Path) -> Policy:
         text = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError as exc:
         raise PolicyError(f"Policy file not found: {path}") from exc
+    except UnicodeDecodeError as exc:
+        raise PolicyError(f"Policy file cannot be read as UTF-8: {path}") from exc
     except OSError as exc:
         raise PolicyError(f"Policy file cannot be read: {path}") from exc
 
@@ -93,8 +95,9 @@ def load_policy(path: Path) -> Policy:
 
 def _canonical(value: Any) -> Any:
     if isinstance(value, Decimal):
-        # 0.4 and 0.40 are the same value, so they must give the same version.
-        return format(value.normalize(), "f")
+        # Strip trailing fractional zeros without rounding in the active decimal context.
+        text = format(value, "f")
+        return text.rstrip("0").rstrip(".") if "." in text else text
     return value
 
 

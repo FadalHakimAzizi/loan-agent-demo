@@ -26,7 +26,7 @@ Decimal values are written as strings so YAML never turns them into floats.
 
 The policy is refused, and no evaluation runs, when any of these is true:
 
-- the file is missing or is not valid YAML;
+- the file is missing, cannot be read as UTF-8, or contains invalid YAML;
 - a field is missing, unknown, or has the wrong type;
 - `min_age > max_age_at_last_installment`, `min_amount > max_amount`, or
   `min_tenor_months > max_tenor_months`;
@@ -41,5 +41,6 @@ The error names the field and the problem, and is logged. The HTTP API answers 5
 ## Version
 
 `sha256:` followed by the first 12 hex digits of the SHA-256 of the validated values as canonical
-JSON (sorted keys, decimals as strings). Editing a comment or the `name` does not change the
-version; editing any value does. The version is stored with every evaluation.
+JSON with sorted keys and decimals as strings. Trailing fractional zeros are dropped, and all
+other decimal digits are kept. Editing a comment or the `name` keeps the version. Editing a
+policy value changes it. The version is stored with every evaluation.

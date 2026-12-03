@@ -55,8 +55,9 @@ section 5, constitution principle VII). No item is left as NEEDS CLARIFICATION.
 
 - **Decision**: `config/policy.yaml` is read with `yaml.safe_load` and validated by a Pydantic
   model on every evaluation. The policy version is `sha256:` followed by the first 12 hex digits
-  of the SHA-256 of the validated values, serialized as canonical JSON (sorted keys). An optional
-  `name` field in the file is a human label and is not part of the hash.
+  of the SHA-256 of the validated values, serialized as canonical JSON with sorted keys. Decimal
+  strings keep every significant digit regardless of the active decimal context. An optional
+  `name` field in the file is a human label and is excluded from the hash.
 - **Rationale**: changes take effect on the next evaluation with no restart and no code change
   (FR-012, SC-004), and the version always matches the values actually used. The file is tiny,
   so reading it costs nothing. An invalid file raises `PolicyError`, and no evaluation runs
