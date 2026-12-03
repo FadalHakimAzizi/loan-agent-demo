@@ -1,0 +1,16 @@
+# Demo Lending policy. Edit the values to change the policy; no code change is needed.
+# Format and validation rules: specs/001-loan-intake-policy/contracts/policy-file.md
+# Decimal values are strings so YAML never turns them into floats.
+name: "Demo Lending policy, initial demo values"
+
+min_age: 21                        # R1, completed years on the application date
+max_age_at_last_installment: 55    # R1, completed years on the date the last installment is due
+min_monthly_income: 3000000        # R2, whole rupiah
+max_debt_service_ratio: "0.40"     # R3, a fraction (0.40 = 40%)
+min_credit_score: 600              # R4, on the 300-850 scale
+max_current_days_overdue: 30       # R5, days
+min_amount: 1000000                # R6, whole rupiah
+max_amount: 50000000               # R6, whole rupiah
+min_tenor_months: 3                # R7
+max_tenor_months: 24               # R7
+monthly_interest_rate: "0.015"     # pricing, a fraction (0.015 = 1.5% a month)

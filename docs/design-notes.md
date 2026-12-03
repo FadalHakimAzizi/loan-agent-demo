@@ -31,3 +31,53 @@ than a preview model. Sequential tool calls are enough for our loop and are simp
 
 Prices and limits were read on 2026-11-25 from Groq's models, rate limits, and prompt caching
 documentation.
+
+## 2026-11-29: Round the annuity using its exact remainder
+
+Use `Decimal` to compute the exact annuity numerator and denominator. Add one rupiah to the
+whole quotient when there is a remainder. A fixed-precision division followed by a ceiling can
+lose a tiny positive remainder and round down a whole rupiah.
+
+## 2026-11-29: Give calculated values their own storage bounds
+
+Migration `0002` widens the installment and ratio columns and records the policy rate without
+rounding. Restricting inputs to the old output columns would reject valid submissions that need
+to be stored and evaluated against policy, including submissions that fail it.
+
+## 2026-11-29: Serialize evaluation writes by application
+
+Lock the application row while allocating the next evaluation sequence. Relying on the unique
+constraint alone would require retrying one of two evaluations that read the same previous
+sequence. A row lock lets both append successfully and leaves evaluations for other applications
+independent.
+
+## 2026-11-29: Mask identifiers in application responses
+
+Mask the NIK field and identifiers embedded in the name or purpose when building the retrieval
+response. Masking only the dedicated field would expose the same NIK if it appeared in free text.
+Masking before storage would alter the application used for later identity checks and review.
+
+## 2026-12-03: Mask log output during FastAPI startup
+
+Wrap the existing application and Uvicorn formatters before serving requests. Masking after
+formatting covers interpolated arguments and tracebacks. Installing only a root handler would
+miss Uvicorn's access records, which use their own handler.
+
+## 2026-12-03: Compare the debt-service ratio before division
+
+Compare existing installments plus the new installment with the policy limit multiplied by
+monthly income. Comparing a rounded percentage can treat a ratio slightly above the limit as
+equal to it. Multiplication keeps the rule exact and leaves rounding to the displayed percentage.
+
+## 2026-12-03: Read and version the policy on each evaluation
+
+Read the policy file for each evaluation and derive a version from the validated values. A
+startup cache would require a restart to apply an edit. A manually maintained version number
+could stay the same after a change. Saving the content hash with each evaluation preserves the
+version that produced its results.
+
+## 2026-12-03: Return validation codes without echoing values
+
+Build HTTP 422 responses from field names, error codes, and validation messages. Returning
+FastAPI's default error payload would include submitted values. The shared response keeps
+enough detail to identify the field and lets the console translate the stable error codes.
