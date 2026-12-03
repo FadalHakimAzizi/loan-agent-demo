@@ -96,7 +96,7 @@ app/
 ├── main.py                  # FastAPI app, routers, validation error handler
 ├── settings.py              # pydantic-settings Settings and the cached get_settings()
 ├── clock.py                 # get_now(), overridden in tests with a fixed time
-├── logging_setup.py         # MaskingFormatter attached to the root handler
+├── logging_setup.py         # MaskingFormatter for root, Uvicorn error, and access handlers
 ├── applications.py          # use cases: submit_application, evaluate_application, get_application
 ├── api/
 │   ├── __init__.py

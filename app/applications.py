@@ -1,5 +1,6 @@
 """Application intake and the internal, append-only policy evaluation step."""
 
+import logging
 from dataclasses import asdict
 from datetime import datetime
 from uuid import UUID
@@ -10,9 +11,12 @@ from app.clock import get_now
 from app.db.models import Application, Evaluation
 from app.db.repository import insert_application, insert_evaluation, load_application
 from app.domain.dates import application_date_wib
+from app.domain.masking import mask_nik
 from app.domain.policy import load_policy
 from app.domain.rules import ApplicationInput, CreditInfo, EvaluationResult, evaluate
 from app.settings import get_settings
+
+logger = logging.getLogger(__name__)
 
 
 class ApplicationNotFound(Exception):
@@ -38,6 +42,14 @@ def submit_application(
     with session.begin():
         insert_application(session, application)
         evaluation = insert_evaluation(session, application, result, now)
+        sequence = evaluation.sequence
+    logger.info(
+        "Application accepted: nik=%s outcome=%s sequence=%d policy_version=%s",
+        mask_nik(data.nik),
+        result.outcome,
+        sequence,
+        result.policy_version,
+    )
     return application, evaluation
 
 
@@ -61,11 +73,13 @@ def evaluate_application(
             purpose=application.purpose,
         )
         result = evaluate(data, application.application_date, credit_info, policy)
-        insert_evaluation(session, application, result, get_now())
+        evaluation = insert_evaluation(session, application, result, get_now())
+        sequence = evaluation.sequence
         session.commit()
     except Exception:
         session.rollback()
         raise
+    logger.info("Evaluation stored: sequence=%d policy_version=%s", sequence, result.policy_version)
     return result
 
 

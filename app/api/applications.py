@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.api.errors import error_response, not_found_response
+from app.api.errors import error_item, not_found_response, validation_error_response
 from app.api.schemas import ApplicationCreate, ApplicationCreatedOut, ApplicationOut, EvaluationOut
 from app.applications import (
     ApplicationNotFound,
@@ -31,8 +31,8 @@ def create_application(
     try:
         application, evaluation = submit_application(session, data.to_domain(), now)
     except FutureBirthDate:
-        return error_response(
-            422, "future_date", "Birth date must not be in the future.", "birth_date"
+        return validation_error_response(
+            [error_item("future_date", "Birth date must not be in the future.", "birth_date")]
         )
     return ApplicationCreatedOut(
         id=application.id,

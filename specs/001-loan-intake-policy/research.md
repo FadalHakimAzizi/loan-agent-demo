@@ -106,8 +106,9 @@ section 5, constitution principle VII). No item is left as NEEDS CLARIFICATION.
 - **Decision**: `mask_text()` replaces every 16-digit run with its last 4 digits behind `*`, and
   every Indonesian mobile number (`08…`, `628…`, `+628…`, with optional spaces or dashes) the same
   way. `mask_nik()` is used for API responses. A `MaskingFormatter` (a `logging.Formatter`
-  subclass) masks the whole formatted line, including tracebacks, and is installed on the root
-  handler at start-up.
+  subclass) masks the whole formatted line, including tracebacks. FastAPI installs it during
+  startup, after Uvicorn configures its own handlers. The formatter wraps the root and Uvicorn
+  handlers and keeps their existing output formats.
 - **Rationale**: masking the final text covers `msg`, `args`, and exception text in one place.
   A `logging.Filter` sees the record before the traceback is formatted, so it could miss
   identifiers inside exception messages.

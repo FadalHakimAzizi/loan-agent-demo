@@ -74,6 +74,6 @@ skipped by default.
 | SC-001: seven rule results per evaluation | API tests on submission and on the evaluation step |
 | SC-002: installment and ratio match a reference table (20 or more cases, every boundary) | Parametrised unit tests on `app/domain/money.py` and `app/domain/rules.py` |
 | SC-004: a policy change takes effect, earlier evaluations unchanged | API test that edits a temporary policy file |
-| SC-005: no full NIK or phone number in logs | Test that captures all log output of the API tests and scans it |
+| SC-005: no full NIK or phone number in logs | Session-wide scan of formatted logs, plus API and traceback masking tests |
 | FR-013: an invalid policy is never used | Unit tests for every validation rule, and an API test for the 503 |
 | FR-014: deterministic evaluation | Unit test that evaluates the same inputs twice |

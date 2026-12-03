@@ -56,3 +56,9 @@ independent.
 Mask the NIK field and identifiers embedded in the name or purpose when building the retrieval
 response. Masking only the dedicated field would expose the same NIK if it appeared in free text.
 Masking before storage would alter the application used for later identity checks and review.
+
+## 2026-12-03: Mask log output during FastAPI startup
+
+Wrap the existing application and Uvicorn formatters before serving requests. Masking after
+formatting covers interpolated arguments and tracebacks. Installing only a root handler would
+miss Uvicorn's access records, which use their own handler.

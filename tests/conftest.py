@@ -5,9 +5,12 @@ Unit tests in tests/unit use none of these and need no database. API tests ask f
 tables after every test. The clock is fixed at FIXED_NOW so ages and dates never drift.
 """
 
+import logging
+import re
 import shutil
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -24,6 +27,26 @@ from app.settings import get_settings
 
 FIXED_NOW = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
 TABLES = ("rule_results", "evaluations", "applications")
+_UNMASKED_IDENTIFIER = re.compile(
+    r"(?<!\d)00[0-9]{14}(?!\d)|(?<![\d+])(?:\+62|62|0)[ -]?8(?:[ -]?[0-9]){7,11}(?!\d)"
+)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def audit_formatted_logs() -> Iterator[None]:
+    """Scan the logging output emitted throughout the suite, including fixture teardown."""
+    stream = StringIO()
+    handler = logging.StreamHandler(stream)
+    root = logging.getLogger()
+    root.addHandler(handler)
+    try:
+        yield
+        if _UNMASKED_IDENTIFIER.search(stream.getvalue()):
+            pytest.fail("A full NIK or phone number appeared in the test logs.", pytrace=False)
+    finally:
+        root.removeHandler(handler)
+        handler.close()
+        stream.close()
 
 
 @pytest.fixture(scope="session")

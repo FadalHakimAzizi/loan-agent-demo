@@ -132,13 +132,13 @@ scan everything logged for full NIKs and phone numbers.
 
 ### Tests for User Story 3 ⚠️ write first, see them fail
 
-- [ ] T037 [P] [US3] Write unit tests for the formatter in `tests/unit/test_logging_setup.py`: `MaskingFormatter` masks identifiers in the message, in `%`-style arguments, and in a formatted exception traceback (research.md decision 7)
-- [ ] T038 [US3] Write the log scans: in `tests/api/test_log_masking.py`, run valid and rejected submissions, a purpose that contains a phone number, and retrievals, and assert that the NIK shows only its last 4 digits; in `tests/conftest.py`, add a session-wide capture of every formatted log line and a check at the end of the run that fails it if any full NIK (16 digits starting with `00`) or unmasked phone number appears anywhere in the complete test run (spec User Story 3, SC-005). Not parallel with T018 (same `tests/conftest.py`)
+- [X] T037 [P] [US3] Write unit tests for the formatter in `tests/unit/test_logging_setup.py`: `MaskingFormatter` masks identifiers in the message, in `%`-style arguments, and in a formatted exception traceback (research.md decision 7)
+- [X] T038 [US3] Write the log scans: in `tests/api/test_log_masking.py`, run valid and rejected submissions, a purpose that contains a phone number, and retrievals, and assert that the NIK shows only its last 4 digits; in `tests/conftest.py`, add a session-wide capture of formatted logs and fail the run if any full NIK (16 digits starting with `00`) or unmasked phone number appears (spec User Story 3, SC-005). Not parallel with T018 (same `tests/conftest.py`)
 
 ### Implementation for User Story 3
 
-- [ ] T039 [US3] Implement `MaskingFormatter` (a `logging.Formatter` whose `format()` returns `mask_text()` of the formatted line) and `configure_logging(level)` in `app/logging_setup.py`, and call `configure_logging(get_settings().log_level)` when `app/main.py` creates the app, so that T037 passes
-- [ ] T040 [US3] Add log lines in `app/applications.py` (submission accepted with the masked NIK and the outcome; evaluation stored with its sequence and policy version) and in the validation error handler in `app/main.py` (rejected fields and codes only, never values), so that T038 passes
+- [X] T039 [US3] Implement `MaskingFormatter` and `configure_logging(level)` in `app/logging_setup.py`. Apply `mask_text()` after formatting and wrap the root and Uvicorn handlers during FastAPI startup in `app/main.py`, so that T037 passes.
+- [X] T040 [US3] Log successful submissions and reevaluations in `app/applications.py` after commit. Log the masked NIK, outcome, sequence, and policy version for submissions, and the sequence and policy version for reevaluations. Log rejected fields and codes through the shared validation response in `app/api/errors.py`, so that T038 passes.
 
 **Checkpoint**: User Stories 1–3 work, and the logs are masked.
 
