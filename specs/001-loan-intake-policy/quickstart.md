@@ -44,8 +44,9 @@ If the FastAPI CLI reports a character encoding error in Windows PowerShell, set
    Expected: `201`, outcome `incomplete`, R1, R2, R6, and R7 `pass`, R3, R4, and R5
    `not_evaluated`, installment `1833600` (User Story 1, scenario 1).
 
-2. Retrieve it with `GET /applications/{id}`. Expected: `nik_masked` is `************1234`, and
-   one evaluation with seven rules (User Story 2).
+2. Retrieve it with `GET /applications/{id}`. The response shows `nik_masked` as
+   `************1234`, an `incomplete` summary with R3–R5 in `latest_evaluation.deciding_rules`,
+   and one evaluation with all seven rules (User Story 2).
 
 3. Send the same body with `"nik":"001234567890123"`. Expected: `422` with
    `{"field":"nik","code":"nik_format",...}`, the NIK does not appear in the response, and

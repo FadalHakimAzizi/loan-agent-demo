@@ -92,12 +92,27 @@ Return an application with all its evaluations in sequence order, oldest first. 
 includes only the last four digits of the NIK. NIKs and phone numbers in the name and purpose
 are masked for display while the stored application keeps the submitted text.
 
+The `latest_evaluation` block at the top contains the evaluation with the highest sequence
+number. Its `deciding_rules` list includes failed rules for a `failed` outcome or unevaluated
+rules for an `incomplete` outcome. Each item contains the rule, its result, and its reason
+from the stored evaluation. The list is empty for a `passed` outcome. The summary is null
+if the application has no evaluations.
+
 ### `200 OK`
 
 ```json
 {
   "id": "3f2b8c1e-6a4d-4f0e-9b7a-2c5d8e1f0a93",
   "status": "submitted",
+  "latest_evaluation": {
+    "sequence": 1,
+    "outcome": "incomplete",
+    "deciding_rules": [
+      {"rule": "R3", "result": "not_evaluated", "reason": "Total cicilan berjalan belum tersedia."},
+      {"rule": "R4", "result": "not_evaluated", "reason": "Skor kredit belum tersedia."},
+      {"rule": "R5", "result": "not_evaluated", "reason": "Hari tunggakan berjalan belum tersedia."}
+    ]
+  },
   "full_name": "Budi Santoso",
   "nik_masked": "************1234",
   "birth_date": "1996-05-14",

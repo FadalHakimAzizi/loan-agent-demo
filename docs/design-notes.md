@@ -81,3 +81,11 @@ version that produced its results.
 Build HTTP 422 responses from field names, error codes, and validation messages. Returning
 FastAPI's default error payload would include submitted values. The shared response keeps
 enough detail to identify the field and lets the console translate the stable error codes.
+
+## 2026-12-07: Put the latest evaluation outcome at the top of retrieval
+
+The first timed review showed that readers could mistake the first historical evaluation for the
+current outcome and overlook failed rules. Add a short summary of the latest outcome with the
+rules and reasons that determined it. Reversing the history would address which evaluation
+appears first, and readers would still need to scan all seven rules. The summary lets the history
+follow its existing chronological contract.

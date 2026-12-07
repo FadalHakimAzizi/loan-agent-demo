@@ -40,6 +40,8 @@ def test_retrieves_all_evaluations_in_sequence(
     response = client.get(f"/applications/{application_id}")
     assert response.status_code == 200
     detail = response.json()
+    assert list(detail)[:3] == ["id", "status", "latest_evaluation"]
+    latest = detail.pop("latest_evaluation")
     evaluations = detail.pop("evaluations")
     assert APPLICATION_BODY["nik"] not in response.text
     assert detail == {
@@ -95,6 +97,52 @@ def test_retrieves_all_evaluations_in_sequence(
     assert failed_rule["compared"] == {"debt_service_ratio": "0.45336"}
     assert failed_rule["threshold"] == {"max_debt_service_ratio": "0.40"}
     assert "45,34%" in failed_rule["reason"]
+    assert latest == {
+        "sequence": 3,
+        "outcome": "failed",
+        "deciding_rules": [{"rule": "R3", "result": "fail", "reason": failed_rule["reason"]}],
+    }
+
+
+@pytest.mark.parametrize(
+    ("income", "credit_score", "overdue", "outcome", "expected_rules"),
+    [
+        (10_000_000, 720, 0, "passed", []),
+        (10_000_000, None, 0, "incomplete", ["R4"]),
+        (0, None, 31, "failed", ["R2", "R3", "R5"]),
+    ],
+)
+def test_latest_evaluation_lists_rules_that_decided_its_outcome(
+    client: TestClient,
+    db_session: Session,
+    income: int,
+    credit_score: int | None,
+    overdue: int,
+    outcome: str,
+    expected_rules: list[str],
+) -> None:
+    created = client.post("/applications", json={**APPLICATION_BODY, "monthly_income": income})
+    assert created.status_code == 201
+    application_id = UUID(created.json()["id"])
+    credit = CreditInfo(
+        credit_score=credit_score,
+        current_days_overdue=overdue,
+        existing_monthly_installments=0,
+        source="test",
+    )
+    evaluate_application(db_session, application_id, credit)
+
+    response = client.get(f"/applications/{application_id}")
+    assert response.status_code == 200
+    detail = response.json()
+    summary = detail["latest_evaluation"]
+    assert summary["sequence"] == detail["evaluations"][-1]["sequence"] == 2
+    assert summary["outcome"] == outcome
+    assert [rule["rule"] for rule in summary["deciding_rules"]] == expected_rules
+    history = {rule["rule"]: rule for rule in detail["evaluations"][-1]["rules"]}
+    for rule in summary["deciding_rules"]:
+        assert rule["result"] == ("fail" if outcome == "failed" else "not_evaluated")
+        assert rule["reason"] == history[rule["rule"]]["reason"]
 
 
 @pytest.mark.parametrize(

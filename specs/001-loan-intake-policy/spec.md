@@ -222,8 +222,10 @@ demo values for a fictional lender, not real lending advice.
 - **FR-010**: Evaluations MUST be append-only. Evaluating an application again MUST add a new
   evaluation and MUST NOT change earlier ones.
 - **FR-011**: The system MUST let a reader retrieve an application by its identifier, with all its
-  evaluations, and MUST show the NIK masked in the result. An unknown identifier MUST return a
-  clear "not found" result.
+  evaluations, and MUST show the NIK masked in the result. The result MUST identify the latest
+  evaluation and state its outcome and the reasons for any failed rules. For an incomplete
+  outcome, it MUST point out which rules could not be evaluated and why. An unknown identifier
+  MUST return a clear "not found" result.
 - **FR-012**: The policy values MUST live in a written policy that can be changed without changing
   program code. Every version of the policy MUST have an identifier that is recorded with each
   evaluation made under it.

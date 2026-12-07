@@ -146,9 +146,35 @@ class EvaluationDetailOut(EvaluationOut):
         )
 
 
+class DecidingRuleOut(BaseModel):
+    rule: str
+    result: str
+    reason: str
+
+
+class LatestEvaluationOut(BaseModel):
+    sequence: int
+    outcome: str
+    deciding_rules: list[DecidingRuleOut]
+
+    @classmethod
+    def from_record(cls, evaluation: Evaluation) -> "LatestEvaluationOut":
+        deciding_result = {"failed": "fail", "incomplete": "not_evaluated"}.get(evaluation.outcome)
+        return cls(
+            sequence=evaluation.sequence,
+            outcome=evaluation.outcome,
+            deciding_rules=[
+                DecidingRuleOut(rule=rule.rule_code, result=rule.result, reason=rule.reason)
+                for rule in evaluation.rule_results
+                if rule.result == deciding_result
+            ],
+        )
+
+
 class ApplicationOut(BaseModel):
     id: UUID
     status: str
+    latest_evaluation: LatestEvaluationOut | None
     full_name: str
     nik_masked: str
     birth_date: date
@@ -162,9 +188,13 @@ class ApplicationOut(BaseModel):
 
     @classmethod
     def from_record(cls, application: Application) -> "ApplicationOut":
+        evaluations = application.evaluations
         return cls(
             id=application.id,
             status=application.status,
+            latest_evaluation=(
+                LatestEvaluationOut.from_record(evaluations[-1]) if evaluations else None
+            ),
             full_name=mask_text(application.full_name),
             nik_masked=mask_nik(application.nik),
             birth_date=application.birth_date,
@@ -174,8 +204,5 @@ class ApplicationOut(BaseModel):
             purpose=mask_text(application.purpose),
             submitted_at=application.submitted_at,
             application_date=application.application_date,
-            evaluations=[
-                EvaluationDetailOut.from_record(evaluation)
-                for evaluation in application.evaluations
-            ],
+            evaluations=[EvaluationDetailOut.from_record(evaluation) for evaluation in evaluations],
         )

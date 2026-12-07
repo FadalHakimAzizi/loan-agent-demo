@@ -13,10 +13,10 @@ calculates the annuity installment with `Decimal`, runs the seven policy rules (
 `config/policy.yaml`, and stores the application with an append-only evaluation and one rule
 result per rule. Credit information never comes from the applicant; it enters only through an
 internal evaluation step (a Python function used by tests now and by the agent in feature 003).
-`GET /applications/{id}` returns the application with the NIK masked. A masking formatter keeps
-full NIKs and phone numbers out of every log line. The feature also sets up the repository: a uv
-project, ruff, pytest, PostgreSQL through docker compose, Alembic migrations, `.env.example`, and
-GitHub Actions CI (lint and tests).
+`GET /applications/{id}` returns the application with the NIK masked and a summary of its latest
+evaluation above the chronological history. A masking formatter keeps full NIKs and phone numbers
+out of every log line. The feature also sets up the repository with uv, Ruff, pytest, PostgreSQL
+through Docker Compose, Alembic migrations, `.env.example`, and GitHub Actions CI.
 
 ## Technical Context
 
