@@ -1,6 +1,6 @@
 # Data Model: Credit Bureau over MCP
 
-## Credit profile
+## CreditProfile
 
 | Field | Type and constraints |
 |---|---|
@@ -14,7 +14,7 @@
 Normalize names by applying Unicode case folding and removing whitespace and Unicode punctuation.
 Compare the remaining characters exactly in order. A name that becomes empty fails validation.
 
-## Credit report
+## CreditReport
 
 | Field | Type and constraints |
 |---|---|
@@ -25,7 +25,7 @@ Compare the remaining characters exactly in order. A name that becomes empty fai
 | `worst_delinquency_days_24m` | Nonnegative integer for that same period |
 | `report_date` | ISO calendar date recorded in the fixture |
 
-## Active loans
+## ActiveLoan
 
 | Field | Type and constraints |
 |---|---|
@@ -35,10 +35,16 @@ Compare the remaining characters exactly in order. A name that becomes empty fai
 | `status` | `current` or `overdue` |
 | `current_days_overdue` | Zero for a current loan and a positive integer for an overdue loan |
 
-The reply includes the list, `total_monthly_installments_rp` summed with `Decimal`, and
-`max_current_days_overdue`. The sum and maximum are zero for an empty list. Fixture totals
-must fit the lending application's existing installment range. The highest current days
-overdue feeds 001's R5, while the historical worst delinquency remains a separate field.
+## ActiveLoanList
+
+| Field | Type and constraints |
+|---|---|
+| `loans` | The profile's active loans in fixture order |
+| `total_monthly_installments_rp` | Whole rupiah summed with `Decimal`. Zero for an empty list. Must fit the lending application's existing installment range |
+| `max_current_days_overdue` | Maximum of the loans' current overdue days. Zero for an empty list |
+
+The highest current days overdue feeds 001's R5. The credit report holds historical worst
+delinquency separately.
 
 ## Fixture categories and catalog
 
