@@ -127,8 +127,10 @@ for a strong-history profile without using any knowledge of the bureau's interna
 1. **Given** a client connected to the bureau, **When** it asks which capabilities exist, **Then**
    it gets exactly three, "verify identity", "get credit report", and "list active loans", each
    with a description and a definition of its inputs.
-2. **Given** that list, **When** the lending system turns the capabilities into tools for its AI
-   agent and the agent calls one, **Then** the call returns the same result as a direct request.
+2. **Given** that list, **When** the lending system calls each capability through its bureau
+   client, **Then** the call returns the same result as a direct request.
+
+Feature 003 verifies the recommendation agent discovers and calls these same capabilities.
 
 ---
 
@@ -280,9 +282,9 @@ match the entry.
 - **SC-002**: In a run of at least 100 requests with unknown, malformed, or mismatching inputs,
   100% receive a clear result other than "found" or "match", and the bureau answers every later
   request.
-- **SC-003**: The lending system's AI agent discovers all three capabilities and completes an
-  identity check, a credit report, and an active loans lookup for an applicant with no manual
-  step.
+- **SC-003**: The lending system's bureau client discovers all three capabilities and completes
+  an identity check, a credit report, and an active loans lookup for an applicant with no manual
+  step. Feature 003 repeats the check through the recommendation agent.
 - **SC-004**: Zero full NIKs and zero applicant names are found in the bureau's log after the
   complete test run.
 - **SC-005**: Every category in FR-010 has at least its minimum number of profiles.
