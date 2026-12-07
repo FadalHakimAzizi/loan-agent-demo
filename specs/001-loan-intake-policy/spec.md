@@ -152,8 +152,8 @@ new policy version.
   submission, before credit information exists, because no existing debt could make the ratio
   acceptable.
 - Amount or tenor outside the product range (for example, Rp60,000,000 or 36 months) is a policy
-  failure that is stored, not an input error. A zero, negative, or non-numeric amount, tenor, or
-  income is an input error and is rejected.
+  failure and the application is stored. Amount and tenor must be positive integers. Income must
+  be a non-negative integer. Values outside these input rules are rejected.
 - Credit information partly missing: only the rules that need the missing value are "not
   evaluated". A thin credit file (credit information without a credit score) makes the credit
   score rule "not evaluated", never "pass" or "fail".
@@ -222,8 +222,10 @@ demo values for a fictional lender, not real lending advice.
 - **FR-010**: Evaluations MUST be append-only. Evaluating an application again MUST add a new
   evaluation and MUST NOT change earlier ones.
 - **FR-011**: The system MUST let a reader retrieve an application by its identifier, with all its
-  evaluations, and MUST show the NIK masked in the result. An unknown identifier MUST return a
-  clear "not found" result.
+  evaluations, and MUST show the NIK masked in the result. The result MUST identify the latest
+  evaluation and state its outcome and the reasons for any failed rules. For an incomplete
+  outcome, it MUST point out which rules could not be evaluated and why. An unknown identifier
+  MUST return a clear "not found" result.
 - **FR-012**: The policy values MUST live in a written policy that can be changed without changing
   program code. Every version of the policy MUST have an identifier that is recorded with each
   evaluation made under it.
