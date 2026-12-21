@@ -83,15 +83,21 @@ uses the three MCP contracts and returns typed lookup data to callers.
 ## Validation and integration
 
 - Check every catalog case over MCP. Verify the minimum category counts, expected results, and
-  rejected identity mismatches.
+  rejected identity mismatches. Allow a longer deadline for the slow catalog case so the test can
+  check the expected result of each tool. Measure SC-006 across a mix of non-slow successes and
+  negative cases.
 - Run at least 100 nonmatching or malformed calls and confirm recovery using a subsequent valid
-  lookup. Verify one safe audit event per tool call and one per HTTP authorization refusal.
+  lookup. Verify one safe audit event per call that reaches a bureau tool handler on either
+  transport and one per HTTP authorization refusal. Check masking, null NIKs, and the absence of
+  lookup audit events for discovery.
 - Test HTTP authentication on discovery and calls. Exercise the reserved outage and timeout
-  profiles. Confirm the slow profile does not block other requests.
+  profiles. Verify the lending client's default deadline independently of the catalog. Confirm
+  the slow profile does not block other requests.
 - Verify SC-003 in 002 by discovering the three tools and completing the three lookups through
-  the lending-side MCP client. Run the same scenario through the recommendation agent in 003
-  after both 001 and 002 are available. 003 owns Groq tool translation and supplies NIK and name
-  from the stored application.
+  the lending-side MCP client on both transports. Test its handling of malformed responses,
+  authorization refusals, and transport failures. Run the same scenario through the
+  recommendation agent in 003 after both 001 and 002 are available. 003 owns Groq tool
+  translation and supplies NIK and name from the stored application.
 
 ## Complexity Tracking
 

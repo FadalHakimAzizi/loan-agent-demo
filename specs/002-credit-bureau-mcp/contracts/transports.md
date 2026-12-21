@@ -15,13 +15,19 @@ Set `BUREAU_ACCESS_KEY` in the server's environment. The client sends it as
 
 Check the key for every HTTP request before the SDK handles it. A missing or wrong key returns
 HTTP 401 with `{"result":"unauthorized","message":"A valid bureau access key is required."}`.
-Refusals log a single event with capability `http` and an absent NIK. They never inspect the body,
+Refusals log a single event with capability `http` and a null NIK. They never inspect the body,
 return credit data, or invoke a tool.
 
-If a valid tool request reaches a handler, the handler logs one outcome. A caller deadline
-returns an error on the client side. The server records the completed result or cancellation
-once, using the scoped request metadata. Cancellation in a slow lookup is not converted into
-a successful outcome.
+## Audit events
+
+On both transports, a request that reaches a bureau tool handler produces one event, including
+requests with invalid arguments. If the NIK passes validation, record only its last four digits.
+Use null when it is missing or malformed. Discovery, initialization, and errors outside a bureau
+tool handler produce zero lookup audit events. HTTP access refusals have their own event as
+described above.
+
+A caller deadline returns an error on the client side. The server records one outcome for the
+tool call. If the handler is cancelled, record cancellation as its outcome.
 
 ## Lending-side client
 

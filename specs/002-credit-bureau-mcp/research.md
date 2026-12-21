@@ -41,11 +41,12 @@ the HTTP client. [Stdio backend](https://github.com/modelcontextprotocol/python-
 
 ## 3. Keep request logs to fixed metadata
 
-**Decision.** Log one event for each tool call and for each authorization refusal, with the
-requested capability when known, a masked NIK when available, the result, UTC time, and elapsed
-duration. Validate a NIK's format before deriving its last four digits. For an authorization
-refusal or malformed identifier, use an absent value. Keep tool argument and request body
-logging disabled.
+**Decision.** Log one event for each call that reaches a bureau tool handler and for each HTTP
+authorization refusal. Record the capability or `http` boundary, the masked NIK, the result,
+UTC time, and elapsed duration. Validate a NIK's format before deriving its last four digits.
+For an authorization refusal or a missing or malformed identifier, use null. Keep tool argument
+and request body logging disabled. Discovery and other protocol operations are outside lookup
+auditing.
 
 **Rationale.** The server can diagnose lookup behavior without exposing an applicant's name,
 NIK, raw input, or authorization key.
