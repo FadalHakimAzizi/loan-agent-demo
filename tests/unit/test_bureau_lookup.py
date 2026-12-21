@@ -1,0 +1,268 @@
+"""Verify the synthetic bureau fixture and its lookup behavior."""
+
+import json
+import traceback
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from mcp_bureau.lookup import BureauFixtureError, load_profiles
+
+TEST_NIK = "0000000000000101"
+TEST_NAME = "Contoh Rekam Uji"
+MAX_DAYS_ACCEPTED_BY_LENDING = 2_147_483_647
+MAX_INSTALLMENTS_ACCEPTED_BY_LENDING = 999_999_999_999_999
+
+
+@pytest.fixture
+def report() -> dict[str, object]:
+    return {
+        "score": 720,
+        "thin_file": False,
+        "file_age_months": 24,
+        "late_payments_24m": 0,
+        "worst_delinquency_days_24m": 0,
+        "report_date": "2026-11-25",
+    }
+
+
+@pytest.fixture
+def loan() -> dict[str, object]:
+    return {
+        "lender": "Demo Test Lender",
+        "outstanding_balance_rp": 2_000_000,
+        "monthly_installment_rp": 200_000,
+        "status": "current",
+        "current_days_overdue": 0,
+    }
+
+
+@pytest.fixture
+def profile(report: dict[str, object], loan: dict[str, object]) -> dict[str, object]:
+    return {
+        "nik": TEST_NIK,
+        "registered_name": TEST_NAME,
+        "category": "strong_history",
+        "report": report,
+        "active_loans": [loan],
+    }
+
+
+def write_fixture(tmp_path: Path, *profiles: dict[str, object]) -> Path:
+    path = tmp_path / "profiles.json"
+    path.write_text(json.dumps(profiles), encoding="utf-8")
+    return path
+
+
+def test_load_profiles_builds_an_index(tmp_path: Path, profile: dict[str, object]) -> None:
+    path = write_fixture(tmp_path, profile)
+    profiles = load_profiles(path)
+
+    assert list(profiles) == [TEST_NIK]
+    loaded = profiles[TEST_NIK]
+    assert loaded.registered_name == TEST_NAME
+    assert loaded.report.report_date == date(2026, 11, 25)
+    assert loaded.active_loans[0].monthly_installment_rp == 200_000
+
+    write_fixture(tmp_path, {**profile, "registered_name": "Contoh Rekam Baru"})
+    assert profiles[TEST_NIK].registered_name == TEST_NAME
+    assert load_profiles(path)[TEST_NIK].registered_name == "Contoh Rekam Baru"
+
+
+def test_bundled_profiles_cover_foundational_cases() -> None:
+    profiles = load_profiles()
+
+    assert len(profiles) >= 6
+    assert {profile.category for profile in profiles.values()} >= {
+        "strong_history",
+        "thin_file",
+        "past_delinquency",
+        "current_delinquency",
+        "temporarily_unavailable",
+        "slow_answer",
+    }
+
+
+def test_rejects_duplicate_niks(tmp_path: Path, profile: dict[str, object]) -> None:
+    path = write_fixture(tmp_path, profile, {**profile, "registered_name": "Contoh Duplikat"})
+
+    with pytest.raises(BureauFixtureError, match="duplicate synthetic NIKs") as error:
+        load_profiles(path)
+
+    assert TEST_NIK not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"nik": 101},
+        {"nik": TEST_NIK[:-1] + "١"},
+        {"nik": "11" + TEST_NIK[2:]},
+        {"nik": TEST_NIK + "\n"},
+        {"registered_name": "  .—\t"},
+        {"category": "unknown"},
+        {"category": "thin_file"},
+        {"category": "slow_answer"},
+        {"category": "slow_answer", "delay_seconds": 10},
+        {"category": "slow_answer", "delay_seconds": 11.0},
+        {"delay_seconds": 11},
+        {"delay_seconds": None},
+        {"unexpected": True},
+    ],
+    ids=[
+        "numeric-nik",
+        "non-ascii-nik",
+        "wrong-prefix",
+        "trailing-whitespace",
+        "empty-normalized-name",
+        "unknown-category",
+        "thin-category-with-regular-report",
+        "missing-slow-delay",
+        "wrong-slow-delay",
+        "non-integer-slow-delay",
+        "delay-on-regular-profile",
+        "explicit-null-delay",
+        "unknown-field",
+    ],
+)
+def test_rejects_invalid_profile_fields(
+    tmp_path: Path, profile: dict[str, object], changes: dict[str, object]
+) -> None:
+    with pytest.raises(BureauFixtureError, match="invalid structure or values"):
+        load_profiles(write_fixture(tmp_path, {**profile, **changes}))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"score": 299},
+        {"score": 851},
+        {"score": "720"},
+        {"score": None},
+        {"thin_file": 1},
+        {"thin_file": True},
+        {"thin_file": True, "score": None},
+        {"late_payments_24m": -1},
+        {"report_date": "2026-02-30"},
+    ],
+    ids=[
+        "score-under-minimum",
+        "score-over-maximum",
+        "score-as-string",
+        "regular-report-without-score",
+        "non-boolean-thin-file",
+        "thin-file-with-score",
+        "thin-file-with-history",
+        "negative-history-count",
+        "invalid-calendar-date",
+    ],
+)
+def test_rejects_invalid_reports(
+    tmp_path: Path,
+    profile: dict[str, object],
+    report: dict[str, object],
+    changes: dict[str, object],
+) -> None:
+    profile["report"] = {**report, **changes}
+
+    with pytest.raises(BureauFixtureError, match="invalid structure or values"):
+        load_profiles(write_fixture(tmp_path, profile))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"lender": "   "},
+        {"outstanding_balance_rp": -1},
+        {"outstanding_balance_rp": True},
+        {"monthly_installment_rp": 200_000.0},
+        {"status": "overdue"},
+        {"current_days_overdue": 1},
+        {"status": "overdue", "current_days_overdue": MAX_DAYS_ACCEPTED_BY_LENDING + 1},
+    ],
+    ids=[
+        "blank-lender",
+        "negative-money",
+        "boolean-money",
+        "float-money",
+        "overdue-with-zero-days",
+        "current-with-positive-days",
+        "overdue-days-over-storage-bound",
+    ],
+)
+def test_rejects_invalid_loans(
+    tmp_path: Path, profile: dict[str, object], loan: dict[str, object], changes: dict[str, object]
+) -> None:
+    profile["active_loans"] = [{**loan, **changes}]
+
+    with pytest.raises(BureauFixtureError, match="invalid structure or values"):
+        load_profiles(write_fixture(tmp_path, profile))
+
+
+def test_rejects_more_than_five_active_loans(
+    tmp_path: Path, profile: dict[str, object], loan: dict[str, object]
+) -> None:
+    profile["active_loans"] = [loan] * 6
+
+    with pytest.raises(BureauFixtureError, match="invalid structure or values"):
+        load_profiles(write_fixture(tmp_path, profile))
+
+
+def test_accepts_lending_storage_limits(
+    tmp_path: Path, profile: dict[str, object], loan: dict[str, object]
+) -> None:
+    profile["active_loans"] = [
+        {
+            **loan,
+            "status": "overdue",
+            "current_days_overdue": MAX_DAYS_ACCEPTED_BY_LENDING,
+            "monthly_installment_rp": MAX_INSTALLMENTS_ACCEPTED_BY_LENDING,
+        }
+    ]
+
+    loaded = load_profiles(write_fixture(tmp_path, profile))[TEST_NIK].active_loans[0]
+
+    assert loaded.current_days_overdue == MAX_DAYS_ACCEPTED_BY_LENDING
+    assert loaded.monthly_installment_rp == MAX_INSTALLMENTS_ACCEPTED_BY_LENDING
+
+
+def test_rejects_combined_installments_above_lending_limit(
+    tmp_path: Path, profile: dict[str, object], loan: dict[str, object]
+) -> None:
+    profile["active_loans"] = [
+        {**loan, "monthly_installment_rp": MAX_INSTALLMENTS_ACCEPTED_BY_LENDING},
+        {**loan, "monthly_installment_rp": 1},
+    ]
+
+    with pytest.raises(BureauFixtureError, match="installment total exceeds the lending limit"):
+        load_profiles(write_fixture(tmp_path, profile))
+
+
+@pytest.mark.parametrize("content", ['{"incomplete": ', "null", "[]"])
+def test_rejects_invalid_fixture_documents(tmp_path: Path, content: str) -> None:
+    path = tmp_path / "profiles.json"
+    path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(BureauFixtureError, match="fixture"):
+        load_profiles(path)
+
+
+def test_fixture_validation_hides_record_data(tmp_path: Path, profile: dict[str, object]) -> None:
+    path = write_fixture(tmp_path, {**profile, TEST_NAME: TEST_NIK})
+
+    with pytest.raises(BureauFixtureError) as error:
+        load_profiles(path)
+
+    traceback_text = "".join(traceback.format_exception(error.value))
+    assert TEST_NAME not in traceback_text
+    assert TEST_NIK not in traceback_text
+
+
+def test_missing_fixture_hides_local_path(tmp_path: Path) -> None:
+    path = tmp_path / "private-fixture-name.json"
+
+    with pytest.raises(BureauFixtureError, match="Unable to read the bureau fixture") as error:
+        load_profiles(path)
+
+    assert path.name not in "".join(traceback.format_exception(error.value))

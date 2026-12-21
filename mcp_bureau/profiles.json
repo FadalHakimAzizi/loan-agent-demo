@@ -1,0 +1,103 @@
+[
+  {
+    "nik": "0000000000000001",
+    "registered_name": "Contoh Riwayat Kuat",
+    "category": "strong_history",
+    "report": {
+      "score": 760,
+      "thin_file": false,
+      "file_age_months": 48,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000002",
+    "registered_name": "Contoh Riwayat Tipis",
+    "category": "thin_file",
+    "report": {
+      "score": null,
+      "thin_file": true,
+      "file_age_months": 0,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000003",
+    "registered_name": "Contoh Tunggakan Lampau",
+    "category": "past_delinquency",
+    "report": {
+      "score": 645,
+      "thin_file": false,
+      "file_age_months": 36,
+      "late_payments_24m": 2,
+      "worst_delinquency_days_24m": 45,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 2100000,
+        "monthly_installment_rp": 350000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000004",
+    "registered_name": "Contoh Tunggakan Berjalan",
+    "category": "current_delinquency",
+    "report": {
+      "score": 610,
+      "thin_file": false,
+      "file_age_months": 32,
+      "late_payments_24m": 1,
+      "worst_delinquency_days_24m": 45,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 3000000,
+        "monthly_installment_rp": 500000,
+        "status": "overdue",
+        "current_days_overdue": 45
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000005",
+    "registered_name": "Contoh Gangguan Layanan",
+    "category": "temporarily_unavailable",
+    "report": {
+      "score": 700,
+      "thin_file": false,
+      "file_age_months": 24,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000006",
+    "registered_name": "Contoh Respons Lambat",
+    "category": "slow_answer",
+    "report": {
+      "score": 715,
+      "thin_file": false,
+      "file_age_months": 24,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [],
+    "delay_seconds": 11
+  }
+]
