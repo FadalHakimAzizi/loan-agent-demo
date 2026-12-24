@@ -46,8 +46,8 @@ and thin reports plus mismatch and unknown outcomes without needing the loans to
 A caller receives all active loans, exact monthly totals, and the highest current delinquency.
 Verify empty, overdue, multi-loan, and past-delinquency results independently.
 
-- [ ] T011 [US3] Write active-loan tests in `tests/unit/test_bureau_lookup.py` for zero loans, one overdue loan, three and five loans, whole-rupiah amounts, the total, and the maximum current overdue days. Include a response at the upper days-overdue limit accepted by 001. Verify historical delinquency stays separate and a mismatch returns no loan data (FR-006, FR-016).
-- [ ] T012 [US3] Implement the active-loan response in `mcp_bureau/models.py` and `mcp_bureau/lookup.py` per data-model.md `ActiveLoanList.loans`, data-model.md `ActiveLoanList.total_monthly_installments_rp`, and data-model.md `ActiveLoanList.max_current_days_overdue`. Sum with `Decimal` and return JSON integers for rupiah.
+- [X] T011 [US3] Write active-loan tests in `tests/unit/test_bureau_lookup.py` for zero loans, one overdue loan, three and five loans, whole-rupiah amounts, the total, and the maximum current overdue days. Include a response at the upper days-overdue limit accepted by 001. Verify historical delinquency stays separate and a mismatch returns no loan data (FR-006, FR-016).
+- [X] T012 [US3] Implement the active-loan response in `mcp_bureau/models.py` and `mcp_bureau/lookup.py` per data-model.md `ActiveLoanList.loans`, data-model.md `ActiveLoanList.total_monthly_installments_rp`, and data-model.md `ActiveLoanList.max_current_days_overdue`. Sum with `Decimal` and return JSON integers for rupiah.
 
 ## Phase 6: US4 — Discover and call the bureau through MCP (P2)
 

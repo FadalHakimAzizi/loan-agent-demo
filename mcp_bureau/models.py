@@ -6,8 +6,9 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-# Match the PostgreSQL INTEGER bound used by the lending credit assessment.
-MAX_DAYS_OVERDUE = 2_147_483_647
+# Match the storage bounds used by the lending credit assessment.
+MAX_DAYS_OVERDUE = 2_147_483_647  # PostgreSQL INTEGER
+MAX_TOTAL_MONTHLY_INSTALLMENTS_RP = 999_999_999_999_999  # NUMERIC(15, 0)
 SLOW_PROFILE_DELAY_SECONDS = 11
 SYNTHETIC_NIK_PATTERN = r"^00[0-9]{14}$"
 
@@ -97,6 +98,18 @@ class ActiveLoan(_BureauRecord):
         if (self.status == "overdue") != (self.current_days_overdue > 0):
             raise ValueError("Only overdue loans have positive current overdue days.")
         return self
+
+
+class ActiveLoanList(_BureauRecord):
+    loans: tuple[ActiveLoan, ...] = Field(max_length=5)
+    total_monthly_installments_rp: int = Field(ge=0, le=MAX_TOTAL_MONTHLY_INSTALLMENTS_RP)
+    max_current_days_overdue: int = Field(ge=0, le=MAX_DAYS_OVERDUE)
+
+
+class ActiveLoansFound(_BureauRecord):
+    result: Literal["found"]
+    message: str
+    data: ActiveLoanList
 
 
 class CreditProfile(_BureauRecord):

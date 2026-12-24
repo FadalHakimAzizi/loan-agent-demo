@@ -2,12 +2,16 @@
 
 from asyncio import sleep
 from collections.abc import Mapping
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
 
 from mcp_bureau.models import (
+    MAX_TOTAL_MONTHLY_INSTALLMENTS_RP,
+    ActiveLoan,
+    ActiveLoanList,
+    ActiveLoansFound,
     CreditProfile,
     CreditReportFound,
     IdentityMatch,
@@ -17,13 +21,17 @@ from mcp_bureau.models import (
 )
 
 DEFAULT_PROFILES_PATH = Path(__file__).with_name("profiles.json")
-# Match the lending application's NUMERIC(15, 0) installment bound.
-MAX_TOTAL_MONTHLY_INSTALLMENTS_RP = Decimal("999999999999999")
 _PROFILE_FIXTURE = TypeAdapter(tuple[CreditProfile, ...])
 
 
 class BureauFixtureError(RuntimeError):
     """Safe startup error for an unreadable or invalid fixture."""
+
+
+def _total_monthly_installments(loans: tuple[ActiveLoan, ...]) -> Decimal:
+    # Five whole-rupiah installments within the lending limit need at most 16 digits.
+    with localcontext(prec=16):
+        return sum((Decimal(loan.monthly_installment_rp) for loan in loans), start=Decimal(0))
 
 
 def load_profiles(path: Path = DEFAULT_PROFILES_PATH) -> dict[str, CreditProfile]:
@@ -45,10 +53,7 @@ def load_profiles(path: Path = DEFAULT_PROFILES_PATH) -> dict[str, CreditProfile
     for profile in profiles:
         if profile.nik in by_nik:
             raise BureauFixtureError("Bureau fixture contains duplicate synthetic NIKs.")
-        total = sum(
-            (Decimal(loan.monthly_installment_rp) for loan in profile.active_loans),
-            start=Decimal(0),
-        )
+        total = _total_monthly_installments(profile.active_loans)
         if total > MAX_TOTAL_MONTHLY_INSTALLMENTS_RP:
             raise BureauFixtureError("Bureau fixture installment total exceeds the lending limit.")
         by_nik[profile.nik] = profile
@@ -89,6 +94,18 @@ class BureauLookup:
         report = profile.report
         message = "Thin credit file found." if report.thin_file else "Credit report found."
         return CreditReportFound(result="found", message=message, data=report)
+
+    async def list_active_loans(self, arguments: object) -> ActiveLoansFound | LookupFailure:
+        profile = await self._resolve_profile(arguments)
+        if isinstance(profile, LookupFailure):
+            return profile
+        loans = profile.active_loans
+        data = ActiveLoanList(
+            loans=loans,
+            total_monthly_installments_rp=int(_total_monthly_installments(loans)),
+            max_current_days_overdue=max((loan.current_days_overdue for loan in loans), default=0),
+        )
+        return ActiveLoansFound(result="found", message="Active loan lookup completed.", data=data)
 
     async def _resolve_profile(self, arguments: object) -> CreditProfile | LookupFailure:
         try:

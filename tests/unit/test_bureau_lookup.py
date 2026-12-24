@@ -4,6 +4,7 @@ import asyncio
 import json
 import traceback
 from datetime import date
+from decimal import localcontext
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,10 @@ REGULAR_NIK = "0000000000000001"
 REGULAR_NAME = "Contoh Riwayat Kuat"
 THIN_FILE_NIK = "0000000000000002"
 THIN_FILE_NAME = "Contoh Riwayat Tipis"
+PAST_DELINQUENCY_NIK = "0000000000000003"
+PAST_DELINQUENCY_NAME = "Contoh Tunggakan Lampau"
+CURRENT_DELINQUENCY_NIK = "0000000000000004"
+CURRENT_DELINQUENCY_NAME = "Contoh Tunggakan Berjalan"
 UNAVAILABLE_NIK = "0000000000000005"
 UNAVAILABLE_NAME = "Contoh Gangguan Layanan"
 SLOW_NIK = "0000000000000006"
@@ -544,3 +549,166 @@ def test_credit_report_waits_for_the_slow_profile(
             "report_date": "2026-11-25",
         },
     }
+
+
+def test_active_loan_list_returns_zero_for_an_empty_profile(bureau: BureauLookup) -> None:
+    outcome = asyncio.run(
+        bureau.list_active_loans({"nik": THIN_FILE_NIK, "full_name": THIN_FILE_NAME})
+    )
+
+    assert outcome.model_dump(mode="json") == {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {"loans": [], "total_monthly_installments_rp": 0, "max_current_days_overdue": 0},
+    }
+
+
+@pytest.mark.parametrize(
+    ("nik", "full_name", "expected_loan", "expected_total", "expected_max"),
+    [
+        (
+            PAST_DELINQUENCY_NIK,
+            PAST_DELINQUENCY_NAME,
+            {
+                "lender": "Demo Credit One",
+                "outstanding_balance_rp": 2_100_000,
+                "monthly_installment_rp": 350_000,
+                "status": "current",
+                "current_days_overdue": 0,
+            },
+            350_000,
+            0,
+        ),
+        (
+            CURRENT_DELINQUENCY_NIK,
+            CURRENT_DELINQUENCY_NAME.upper(),
+            {
+                "lender": "Demo Credit Two",
+                "outstanding_balance_rp": 3_000_000,
+                "monthly_installment_rp": 500_000,
+                "status": "overdue",
+                "current_days_overdue": 45,
+            },
+            500_000,
+            45,
+        ),
+    ],
+    ids=["past-delinquency-is-excluded", "single-current-delinquency"],
+)
+def test_active_loan_list_uses_only_days_currently_overdue(
+    bureau: BureauLookup,
+    nik: str,
+    full_name: str,
+    expected_loan: dict[str, object],
+    expected_total: int,
+    expected_max: int,
+) -> None:
+    outcome = asyncio.run(bureau.list_active_loans({"nik": nik, "full_name": full_name}))
+
+    assert outcome.model_dump(mode="json") == {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+            "loans": [expected_loan],
+            "total_monthly_installments_rp": expected_total,
+            "max_current_days_overdue": expected_max,
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("loan_count", "expected_total", "expected_max"),
+    [(3, 4_275_006, 17), (5, 4_840_024, 65)],
+    ids=["three-loan-high-debt", "five-loan-limit"],
+)
+def test_active_loan_list_preserves_order_and_aggregates_whole_rupiah(
+    tmp_path: Path,
+    profile: dict[str, object],
+    loan: dict[str, object],
+    loan_count: int,
+    expected_total: int,
+    expected_max: int,
+) -> None:
+    loans = [
+        {**loan, "lender": "Demo First", "monthly_installment_rp": 1_800_001},
+        {
+            **loan,
+            "lender": "Demo Second",
+            "monthly_installment_rp": 1_475_002,
+            "status": "overdue",
+            "current_days_overdue": 17,
+        },
+        {**loan, "lender": "Demo Third", "monthly_installment_rp": 1_000_003},
+        {
+            **loan,
+            "lender": "Demo Fourth",
+            "monthly_installment_rp": 450_007,
+            "status": "overdue",
+            "current_days_overdue": 65,
+        },
+        {**loan, "lender": "Demo Fifth", "monthly_installment_rp": 115_011},
+    ][:loan_count]
+    path = write_fixture(
+        tmp_path, {**profile, "category": "high_existing_debt", "active_loans": loans}
+    )
+    custom_bureau = BureauLookup(load_profiles(path))
+
+    outcome = asyncio.run(
+        custom_bureau.list_active_loans({"nik": TEST_NIK, "full_name": TEST_NAME})
+    )
+
+    payload = outcome.model_dump(mode="json")["data"]
+    assert payload == {
+        "loans": loans,
+        "total_monthly_installments_rp": expected_total,
+        "max_current_days_overdue": expected_max,
+    }
+    assert type(payload["total_monthly_installments_rp"]) is int
+    for reported_loan in payload["loans"]:
+        assert type(reported_loan["outstanding_balance_rp"]) is int
+        assert type(reported_loan["monthly_installment_rp"]) is int
+
+
+def test_active_loan_list_preserves_storage_limits_with_low_decimal_precision(
+    tmp_path: Path, profile: dict[str, object], loan: dict[str, object]
+) -> None:
+    profile["active_loans"] = [
+        {
+            **loan,
+            "monthly_installment_rp": MAX_INSTALLMENTS_ACCEPTED_BY_LENDING - 1,
+            "status": "overdue",
+            "current_days_overdue": MAX_DAYS_ACCEPTED_BY_LENDING,
+        },
+        {**loan, "monthly_installment_rp": 1},
+    ]
+    path = write_fixture(tmp_path, profile)
+
+    with localcontext(prec=6):
+        custom_bureau = BureauLookup(load_profiles(path))
+        outcome = asyncio.run(
+            custom_bureau.list_active_loans({"nik": TEST_NIK, "full_name": TEST_NAME})
+        )
+
+    payload = outcome.model_dump(mode="json")["data"]
+    assert payload["total_monthly_installments_rp"] == MAX_INSTALLMENTS_ACCEPTED_BY_LENDING
+    assert payload["max_current_days_overdue"] == MAX_DAYS_ACCEPTED_BY_LENDING
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_result"),
+    [
+        ({"nik": CURRENT_DELINQUENCY_NIK, "full_name": THIN_FILE_NAME}, "identity_mismatch"),
+        ({"nik": "0000000000000999", "full_name": REGULAR_NAME}, "not_found"),
+        ({"nik": CURRENT_DELINQUENCY_NIK}, "invalid_request"),
+        ({"nik": UNAVAILABLE_NIK, "full_name": UNAVAILABLE_NAME}, "temporarily_unavailable"),
+    ],
+    ids=["mismatch", "unknown-nik", "invalid-arguments", "outage"],
+)
+def test_active_loan_list_failures_omit_loan_data(
+    bureau: BureauLookup, arguments: dict[str, str], expected_result: str
+) -> None:
+    outcome = asyncio.run(bureau.list_active_loans(arguments)).model_dump(mode="json")
+
+    assert outcome["result"] == expected_result
+    assert set(outcome) == {"result", "message"}
+    assert all(value not in outcome["message"] for value in arguments.values())
