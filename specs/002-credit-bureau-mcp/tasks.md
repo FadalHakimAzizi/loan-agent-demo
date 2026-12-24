@@ -66,9 +66,9 @@ round-trip results, per-request authorization, and caller deadlines without a Gr
 Verify one safe audit record for each tool call, including successful, rejected, and delayed
 calls, plus each HTTP authorization refusal. Scan for applicant names, full NIKs, and keys.
 
-- [ ] T019 [P] [US5] Extend `tests/integration/test_bureau_stdio.py` to capture formatted stderr logs for matches, missing profiles, invalid arguments, mismatches, and delayed or cancelled calls. Check one event per lookup, zero for discovery, masked well-formed NIKs, null for missing or malformed NIKs, and the absence of full NIKs and names (FR-015, SC-004).
-- [ ] T020 [P] [US5] Extend `tests/integration/test_bureau_http.py` to check authorized lookup events and zero lookup audit events for authorized discovery. Verify one sanitized event with a null NIK per authorization refusal. Scan the captured log for full NIKs, names, and bearer keys (FR-015, FR-017, SC-004).
-- [ ] T021 [US5] Emit one audit record in `mcp_bureau/server.py` for every call that reaches a bureau tool handler and for each HTTP authorization refusal. Record capability or `http`, masked well-formed NIK or null, result or cancellation, UTC time, and duration. Keep raw requests, arguments, and keys out of logs per `specs/002-credit-bureau-mcp/data-model.md`.
+- [X] T019 [P] [US5] Extend `tests/integration/test_bureau_stdio.py` to capture formatted stderr logs for matches, missing profiles, invalid arguments, mismatches, and delayed or cancelled calls. Check one event per lookup, zero for discovery, masked well-formed NIKs, null for missing or malformed NIKs, and the absence of full NIKs and names (FR-015, SC-004).
+- [X] T020 [P] [US5] Extend `tests/integration/test_bureau_http.py` to check authorized lookup events and zero lookup audit events for authorized discovery. Verify one sanitized event with a null NIK per authorization refusal. Scan the captured log for full NIKs, names, and bearer keys (FR-015, FR-017, SC-004).
+- [X] T021 [US5] Emit one audit record in `mcp_bureau/server.py` for every call that reaches a bureau tool handler and for each HTTP authorization refusal. Record capability or `http`, masked well-formed NIK or null, result or cancellation, UTC time, and duration. Keep raw requests, arguments, and keys out of logs per `specs/002-credit-bureau-mcp/data-model.md`.
 
 ## Phase 8: US6 — Pick test profiles from a catalog (P3)
 

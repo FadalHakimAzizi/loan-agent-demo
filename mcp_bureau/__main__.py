@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import logging
 import os
 
 import uvicorn
@@ -9,7 +10,7 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 
 from mcp_bureau.lookup import BureauFixtureError, BureauLookup, load_profiles
-from mcp_bureau.server import BureauAccessKeyError, build_http_app, build_server
+from mcp_bureau.server import AUDIT_LOGGER_NAME, BureauAccessKeyError, build_http_app, build_server
 
 
 async def _run_stdio(server: Server) -> None:
@@ -23,6 +24,9 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8001)
     options = parser.parse_args()
+
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    logging.getLogger(AUDIT_LOGGER_NAME).setLevel(logging.INFO)
 
     try:
         server = build_server(BureauLookup(load_profiles()))

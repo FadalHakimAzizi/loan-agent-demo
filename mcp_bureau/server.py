@@ -1,7 +1,12 @@
 """Expose the synthetic bureau lookups through the MCP SDK."""
 
 import json
+import logging
+import re
+from asyncio import CancelledError
+from datetime import UTC, datetime
 from hmac import compare_digest
+from time import monotonic_ns
 
 from mcp import MCPError, types
 from mcp.server import Server, ServerRequestContext
@@ -13,8 +18,24 @@ from mcp_bureau.models import (
     ACTIVE_LOANS_RESPONSE,
     CREDIT_REPORT_RESPONSE,
     IDENTITY_RESPONSE,
+    SYNTHETIC_NIK_PATTERN,
     LookupArguments,
 )
+
+AUDIT_LOGGER_NAME = "mcp_bureau.audit"
+_audit_logger = logging.getLogger(AUDIT_LOGGER_NAME)
+
+
+def _write_audit(capability: str, masked_nik: str | None, result: str, started_ns: int) -> None:
+    entry = {
+        "event": "bureau_request",
+        "capability": capability,
+        "masked_nik": masked_nik,
+        "result": result,
+        "timestamp": datetime.now(UTC).isoformat(timespec="milliseconds"),
+        "duration_ms": (monotonic_ns() - started_ns) // 1_000_000,
+    }
+    _audit_logger.info(json.dumps(entry))
 
 
 def build_server(lookup: BureauLookup) -> Server:
@@ -58,12 +79,31 @@ def build_server(lookup: BureauLookup) -> Server:
         if capability is None:
             raise MCPError(types.INVALID_PARAMS, "Unknown bureau tool.")
         _, handler, _ = capability
-        outcome = await handler(params.arguments or {})
-        structured = outcome.model_dump(mode="json")
-        return types.CallToolResult(
-            content=[types.TextContent(type="text", text=json.dumps(structured))],
-            structured_content=structured,
+        started_ns = monotonic_ns()
+        arguments = params.arguments or {}
+        nik = arguments.get("nik")
+        masked_nik = (
+            nik[-4:] if isinstance(nik, str) and re.fullmatch(SYNTHETIC_NIK_PATTERN, nik) else None
         )
+        audit_result = "error"
+        try:
+            outcome = await handler(arguments)
+            structured = outcome.model_dump(mode="json")
+            response = types.CallToolResult(
+                content=[types.TextContent(type="text", text=json.dumps(structured))],
+                structured_content=structured,
+            )
+            audit_result = outcome.result
+            return response
+        except CancelledError:
+            audit_result = "cancelled"
+            raise
+        except Exception:
+            raise MCPError(
+                types.INTERNAL_ERROR, "The bureau could not complete the lookup."
+            ) from None
+        finally:
+            _write_audit(params.name, masked_nik, audit_result, started_ns)
 
     return Server("mcp_bureau", on_list_tools=list_tools, on_call_tool=call_tool)
 
@@ -83,6 +123,7 @@ def build_http_app(server: Server, access_key: str) -> ASGIApp:
             await mcp_app(scope, receive, send)
             return
 
+        started_ns = monotonic_ns()
         authorization = [value for name, value in scope["headers"] if name == b"authorization"]
         if len(authorization) == 1:
             scheme, _, key = authorization[0].partition(b" ")
@@ -90,6 +131,7 @@ def build_http_app(server: Server, access_key: str) -> ASGIApp:
                 await mcp_app(scope, receive, send)
                 return
 
+        _write_audit("http", None, "unauthorized", started_ns)
         response = JSONResponse(
             {"result": "unauthorized", "message": "A valid bureau access key is required."},
             status_code=401,
