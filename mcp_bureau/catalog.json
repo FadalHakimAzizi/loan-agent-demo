@@ -1,0 +1,1235 @@
+{
+  "strong_history_01": {
+    "nik": "0000000000000001",
+    "full_name": "Contoh Riwayat Kuat",
+    "category": "strong_history",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 760,
+          "thin_file": false,
+          "file_age_months": 48,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "thin_file_01": {
+    "nik": "0000000000000002",
+    "full_name": "Contoh Riwayat Tipis",
+    "category": "thin_file",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Thin credit file found.",
+        "data": {
+          "score": null,
+          "thin_file": true,
+          "file_age_months": 0,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "past_delinquency_01": {
+    "nik": "0000000000000003",
+    "full_name": "Contoh Tunggakan Lampau",
+    "category": "past_delinquency",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 645,
+          "thin_file": false,
+          "file_age_months": 36,
+          "late_payments_24m": 2,
+          "worst_delinquency_days_24m": 45,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 2100000,
+              "monthly_installment_rp": 350000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 350000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "current_delinquency_01": {
+    "nik": "0000000000000004",
+    "full_name": "Contoh Tunggakan Berjalan",
+    "category": "current_delinquency",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 610,
+          "thin_file": false,
+          "file_age_months": 32,
+          "late_payments_24m": 1,
+          "worst_delinquency_days_24m": 45,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 3000000,
+              "monthly_installment_rp": 500000,
+              "status": "overdue",
+              "current_days_overdue": 45
+            }
+          ],
+          "total_monthly_installments_rp": 500000,
+          "max_current_days_overdue": 45
+        }
+      }
+    }
+  },
+  "temporarily_unavailable": {
+    "nik": "0000000000000005",
+    "full_name": "Contoh Gangguan Layanan",
+    "category": "temporarily_unavailable",
+    "expected": {
+      "verify_identity": {
+        "result": "temporarily_unavailable",
+        "message": "The bureau is temporarily unavailable."
+      },
+      "get_credit_report": {
+        "result": "temporarily_unavailable",
+        "message": "The bureau is temporarily unavailable."
+      },
+      "list_active_loans": {
+        "result": "temporarily_unavailable",
+        "message": "The bureau is temporarily unavailable."
+      }
+    }
+  },
+  "slow_answer": {
+    "nik": "0000000000000006",
+    "full_name": "Contoh Respons Lambat",
+    "category": "slow_answer",
+    "delay_seconds": 11,
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 715,
+          "thin_file": false,
+          "file_age_months": 24,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "strong_history_02": {
+    "nik": "0000000000000007",
+    "full_name": "Contoh Riwayat Kuat Dua",
+    "category": "strong_history",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 785,
+          "thin_file": false,
+          "file_age_months": 84,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 2400000,
+              "monthly_installment_rp": 400000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 400000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "strong_history_03": {
+    "nik": "0000000000000008",
+    "full_name": "Contoh Riwayat Kuat Tiga",
+    "category": "strong_history",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 810,
+          "thin_file": false,
+          "file_age_months": 96,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "strong_history_04": {
+    "nik": "0000000000000009",
+    "full_name": "Contoh Riwayat Kuat Empat",
+    "category": "strong_history",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 835,
+          "thin_file": false,
+          "file_age_months": 120,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 3600000,
+              "monthly_installment_rp": 520000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 1350000,
+              "monthly_installment_rp": 225000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 745000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "strong_history_05": {
+    "nik": "0000000000000010",
+    "full_name": "Contoh Riwayat Kuat Lima",
+    "category": "strong_history",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 820,
+          "thin_file": false,
+          "file_age_months": 72,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Three",
+              "outstanding_balance_rp": 4800000,
+              "monthly_installment_rp": 680000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 680000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "strong_history_06": {
+    "nik": "0000000000000011",
+    "full_name": "Contoh Riwayat Kuat Enam",
+    "category": "strong_history",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 850,
+          "thin_file": false,
+          "file_age_months": 132,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "strong_history_07": {
+    "nik": "0000000000000012",
+    "full_name": "Contoh Riwayat Kuat Tujuh",
+    "category": "strong_history",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 748,
+          "thin_file": false,
+          "file_age_months": 42,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 2200000,
+              "monthly_installment_rp": 310000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 310000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "strong_history_08": {
+    "nik": "0000000000000013",
+    "full_name": "Contoh Riwayat Kuat Delapan",
+    "category": "strong_history",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 790,
+          "thin_file": false,
+          "file_age_months": 60,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-18"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 7200000,
+              "monthly_installment_rp": 850000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Three",
+              "outstanding_balance_rp": 2600000,
+              "monthly_installment_rp": 340000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 1190000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "thin_file_02": {
+    "nik": "0000000000000014",
+    "full_name": "Contoh Riwayat Tipis Dua",
+    "category": "thin_file",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Thin credit file found.",
+        "data": {
+          "score": null,
+          "thin_file": true,
+          "file_age_months": 0,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "thin_file_03": {
+    "nik": "0000000000000015",
+    "full_name": "Contoh Riwayat Tipis Tiga",
+    "category": "thin_file",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Thin credit file found.",
+        "data": {
+          "score": null,
+          "thin_file": true,
+          "file_age_months": 0,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "thin_file_04": {
+    "nik": "0000000000000016",
+    "full_name": "Contoh Riwayat Tipis Empat",
+    "category": "thin_file",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Thin credit file found.",
+        "data": {
+          "score": null,
+          "thin_file": true,
+          "file_age_months": 0,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "past_delinquency_02": {
+    "nik": "0000000000000017",
+    "full_name": "Contoh Tunggakan Lampau Dua",
+    "category": "past_delinquency",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 655,
+          "thin_file": false,
+          "file_age_months": 28,
+          "late_payments_24m": 1,
+          "worst_delinquency_days_24m": 31,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 1960000,
+              "monthly_installment_rp": 280000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 280000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "past_delinquency_03": {
+    "nik": "0000000000000018",
+    "full_name": "Contoh Tunggakan Lampau Tiga",
+    "category": "past_delinquency",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 625,
+          "thin_file": false,
+          "file_age_months": 42,
+          "late_payments_24m": 3,
+          "worst_delinquency_days_24m": 60,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "past_delinquency_04": {
+    "nik": "0000000000000019",
+    "full_name": "Contoh Tunggakan Lampau Empat",
+    "category": "past_delinquency",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 605,
+          "thin_file": false,
+          "file_age_months": 52,
+          "late_payments_24m": 4,
+          "worst_delinquency_days_24m": 90,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Three",
+              "outstanding_balance_rp": 6200000,
+              "monthly_installment_rp": 850000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 3000000,
+              "monthly_installment_rp": 470000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 1320000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "current_delinquency_02": {
+    "nik": "0000000000000020",
+    "full_name": "Contoh Tunggakan Berjalan Dua",
+    "category": "current_delinquency",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 630,
+          "thin_file": false,
+          "file_age_months": 34,
+          "late_payments_24m": 2,
+          "worst_delinquency_days_24m": 36,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Three",
+              "outstanding_balance_rp": 4400000,
+              "monthly_installment_rp": 735000,
+              "status": "overdue",
+              "current_days_overdue": 36
+            },
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 1100000,
+              "monthly_installment_rp": 185000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 920000,
+          "max_current_days_overdue": 36
+        }
+      }
+    }
+  },
+  "current_delinquency_03": {
+    "nik": "0000000000000021",
+    "full_name": "Contoh Tunggakan Berjalan Tiga",
+    "category": "current_delinquency",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 580,
+          "thin_file": false,
+          "file_age_months": 38,
+          "late_payments_24m": 3,
+          "worst_delinquency_days_24m": 60,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 3600000,
+              "monthly_installment_rp": 640000,
+              "status": "overdue",
+              "current_days_overdue": 60
+            }
+          ],
+          "total_monthly_installments_rp": 640000,
+          "max_current_days_overdue": 60
+        }
+      }
+    }
+  },
+  "current_delinquency_04": {
+    "nik": "0000000000000022",
+    "full_name": "Contoh Tunggakan Berjalan Empat",
+    "category": "current_delinquency",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 550,
+          "thin_file": false,
+          "file_age_months": 39,
+          "late_payments_24m": 5,
+          "worst_delinquency_days_24m": 75,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 4900000,
+              "monthly_installment_rp": 725000,
+              "status": "overdue",
+              "current_days_overdue": 75
+            },
+            {
+              "lender": "Demo Credit Three",
+              "outstanding_balance_rp": 1600000,
+              "monthly_installment_rp": 270000,
+              "status": "overdue",
+              "current_days_overdue": 8
+            }
+          ],
+          "total_monthly_installments_rp": 995000,
+          "max_current_days_overdue": 75
+        }
+      }
+    }
+  },
+  "high_existing_debt_01": {
+    "nik": "0000000000000023",
+    "full_name": "Contoh Cicilan Tinggi Satu",
+    "category": "high_existing_debt",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 710,
+          "thin_file": false,
+          "file_age_months": 48,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 12600000,
+              "monthly_installment_rp": 1800000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 8100000,
+              "monthly_installment_rp": 1350000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Three",
+              "outstanding_balance_rp": 5200000,
+              "monthly_installment_rp": 850000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 4000000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "high_existing_debt_02": {
+    "nik": "0000000000000024",
+    "full_name": "Contoh Cicilan Tinggi Dua",
+    "category": "high_existing_debt",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 695,
+          "thin_file": false,
+          "file_age_months": 54,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Three",
+              "outstanding_balance_rp": 18200000,
+              "monthly_installment_rp": 2600000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 11900000,
+              "monthly_installment_rp": 1700000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 4300000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "high_existing_debt_03": {
+    "nik": "0000000000000025",
+    "full_name": "Contoh Cicilan Tinggi Tiga",
+    "category": "high_existing_debt",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 680,
+          "thin_file": false,
+          "file_age_months": 60,
+          "late_payments_24m": 1,
+          "worst_delinquency_days_24m": 15,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit One",
+              "outstanding_balance_rp": 8500000,
+              "monthly_installment_rp": 1200000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 7200000,
+              "monthly_installment_rp": 1100000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Three",
+              "outstanding_balance_rp": 6100000,
+              "monthly_installment_rp": 900000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Four",
+              "outstanding_balance_rp": 5600000,
+              "monthly_installment_rp": 800000,
+              "status": "current",
+              "current_days_overdue": 0
+            },
+            {
+              "lender": "Demo Credit Five",
+              "outstanding_balance_rp": 4700000,
+              "monthly_installment_rp": 650000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 4650000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "high_existing_debt_04": {
+    "nik": "0000000000000026",
+    "full_name": "Contoh Cicilan Tinggi Empat",
+    "category": "high_existing_debt",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 750,
+          "thin_file": false,
+          "file_age_months": 72,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Four",
+              "outstanding_balance_rp": 30000000,
+              "monthly_installment_rp": 4500000,
+              "status": "current",
+              "current_days_overdue": 0
+            }
+          ],
+          "total_monthly_installments_rp": 4500000,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "borderline_score_599": {
+    "nik": "0000000000000027",
+    "full_name": "Contoh Batas Skor Bawah",
+    "category": "borderline",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 599,
+          "thin_file": false,
+          "file_age_months": 24,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "borderline_score_600": {
+    "nik": "0000000000000028",
+    "full_name": "Contoh Batas Skor Tepat",
+    "category": "borderline",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 600,
+          "thin_file": false,
+          "file_age_months": 24,
+          "late_payments_24m": 0,
+          "worst_delinquency_days_24m": 0,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [],
+          "total_monthly_installments_rp": 0,
+          "max_current_days_overdue": 0
+        }
+      }
+    }
+  },
+  "borderline_overdue_30_days": {
+    "nik": "0000000000000029",
+    "full_name": "Contoh Batas Hari Tepat",
+    "category": "borderline",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 670,
+          "thin_file": false,
+          "file_age_months": 30,
+          "late_payments_24m": 1,
+          "worst_delinquency_days_24m": 30,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 2100000,
+              "monthly_installment_rp": 350000,
+              "status": "overdue",
+              "current_days_overdue": 30
+            }
+          ],
+          "total_monthly_installments_rp": 350000,
+          "max_current_days_overdue": 30
+        }
+      }
+    }
+  },
+  "borderline_overdue_31_days": {
+    "nik": "0000000000000030",
+    "full_name": "Contoh Batas Hari Lewat",
+    "category": "borderline",
+    "expected": {
+      "verify_identity": {
+        "result": "match",
+        "message": "Identity matched."
+      },
+      "get_credit_report": {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+          "score": 670,
+          "thin_file": false,
+          "file_age_months": 30,
+          "late_payments_24m": 1,
+          "worst_delinquency_days_24m": 31,
+          "report_date": "2026-11-25"
+        }
+      },
+      "list_active_loans": {
+        "result": "found",
+        "message": "Active loan lookup completed.",
+        "data": {
+          "loans": [
+            {
+              "lender": "Demo Credit Two",
+              "outstanding_balance_rp": 2100000,
+              "monthly_installment_rp": 350000,
+              "status": "overdue",
+              "current_days_overdue": 31
+            }
+          ],
+          "total_monthly_installments_rp": 350000,
+          "max_current_days_overdue": 31
+        }
+      }
+    }
+  },
+  "mismatch_word_boundary": {
+    "nik": "0000000000000001",
+    "full_name": "Contoh RiwayatKuat",
+    "category": "identity_mismatch",
+    "expected": {
+      "verify_identity": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      },
+      "get_credit_report": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      },
+      "list_active_loans": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      }
+    }
+  },
+  "mismatch_thin_file_name": {
+    "nik": "0000000000000002",
+    "full_name": "Contoh Riwayat Tipiss",
+    "category": "identity_mismatch",
+    "expected": {
+      "verify_identity": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      },
+      "get_credit_report": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      },
+      "list_active_loans": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      }
+    }
+  },
+  "mismatch_overdue_name": {
+    "nik": "0000000000000004",
+    "full_name": "Contoh Tunggakan Lain",
+    "category": "identity_mismatch",
+    "expected": {
+      "verify_identity": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      },
+      "get_credit_report": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      },
+      "list_active_loans": {
+        "result": "identity_mismatch",
+        "message": "Identity did not match."
+      }
+    }
+  }
+}

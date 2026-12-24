@@ -75,10 +75,10 @@ calls, plus each HTTP authorization refusal. Scan for applicant names, full NIKs
 Developers can choose cases with expected values for all three capabilities. Verify each
 case against the server and check every minimum category count from the spec.
 
-- [ ] T022 [P] [US6] Write fixture coverage tests in `tests/unit/test_bureau_lookup.py` for all categories, unique NIKs, reserved cases, mismatch entries, and rule boundary values. Check the catalog contains each profile and its expected outcomes (FR-010–FR-012, SC-005).
-- [ ] T023 [P] [US6] Write catalog, recovery, and timing checks in `tests/integration/test_bureau_stdio.py`. Compare all catalog replies for all three tools, using a deadline above 11 seconds for the slow case. Send at least 100 negative calls followed by a valid lookup. Measure at least 100 non-slow calls spanning successful and negative results and assert that at least 95% return within one second (SC-001, SC-002, SC-006).
-- [ ] T024 [US6] Expand `mcp_bureau/profiles.json` to the category counts and fixed snapshots in `specs/002-credit-bureau-mcp/data-model.md`. Include the four policy boundaries and both reserved cases.
-- [ ] T025 [US6] Write `mcp_bureau/catalog.json` with separately specified outcomes for every profile and at least three mismatches. Include the records, aggregate values, and delays that callers can verify against the live MCP responses.
+- [X] T022 [P] [US6] Write fixture coverage tests in `tests/unit/test_bureau_lookup.py` for all categories, unique NIKs, reserved cases, mismatch entries, and rule boundary values. Check the catalog contains each profile and its expected outcomes (FR-010–FR-012, SC-005).
+- [X] T023 [P] [US6] Write catalog, recovery, and timing checks in `tests/integration/test_bureau_stdio.py`. Compare all catalog replies for all three tools, using a deadline above 11 seconds for the slow case. Send at least 100 negative calls followed by a valid lookup. Measure at least 100 non-slow calls spanning successful and negative results and assert that at least 95% return within one second (SC-001, SC-002, SC-006).
+- [X] T024 [US6] Expand `mcp_bureau/profiles.json` to the category counts and fixed snapshots in `specs/002-credit-bureau-mcp/data-model.md`. Include the four policy boundaries and both reserved cases.
+- [X] T025 [US6] Write `mcp_bureau/catalog.json` with separately specified outcomes for every profile and at least three mismatches. Include the records, aggregate values, and delays that callers can verify against the live MCP responses.
 
 ## Phase 9: Polish and shared packaging
 

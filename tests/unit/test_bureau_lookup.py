@@ -3,13 +3,15 @@
 import asyncio
 import json
 import traceback
+from collections import Counter, defaultdict
 from datetime import date
-from decimal import localcontext
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 import pytest
 
 from mcp_bureau.lookup import BureauFixtureError, BureauLookup, load_profiles
+from mcp_bureau.models import CreditProfile, normalize_name
 
 TEST_NIK = "0000000000000101"
 TEST_NAME = "Contoh Rekam Uji"
@@ -712,3 +714,70 @@ def test_active_loan_list_failures_omit_loan_data(
     assert outcome["result"] == expected_result
     assert set(outcome) == {"result", "message"}
     assert all(value not in outcome["message"] for value in arguments.values())
+
+
+def test_complete_fixture_covers_categories_and_policy_boundaries() -> None:
+    profiles = load_profiles()
+    categories: dict[str, list[CreditProfile]] = defaultdict(list)
+    for profile in profiles.values():
+        categories[profile.category].append(profile)
+
+    assert len(profiles) == 30
+    assert {category: len(records) for category, records in categories.items()} == {
+        "strong_history": 8,
+        "thin_file": 4,
+        "past_delinquency": 4,
+        "current_delinquency": 4,
+        "high_existing_debt": 4,
+        "borderline": 4,
+        "temporarily_unavailable": 1,
+        "slow_answer": 1,
+    }
+    assert all(profile.report.thin_file for profile in categories["thin_file"])
+    for profile in categories["past_delinquency"]:
+        assert profile.report.worst_delinquency_days_24m > 30
+        assert all(loan.current_days_overdue == 0 for loan in profile.active_loans)
+    for profile in categories["current_delinquency"]:
+        assert any(loan.current_days_overdue > 30 for loan in profile.active_loans)
+    for profile in categories["high_existing_debt"]:
+        total = sum(
+            (Decimal(loan.monthly_installment_rp) for loan in profile.active_loans), Decimal(0)
+        )
+        assert total >= Decimal(4_000_000)
+
+    borderline = categories["borderline"]
+    assert {profile.report.score for profile in borderline} >= {599, 600}
+    assert {
+        max((loan.current_days_overdue for loan in profile.active_loans), default=0)
+        for profile in borderline
+    } >= {30, 31}
+    assert {profile.nik for profile in profiles.values() if profile.delay_seconds is not None} == {
+        SLOW_NIK
+    }
+    assert categories["slow_answer"][0].delay_seconds == 11
+    assert categories["temporarily_unavailable"][0].nik == UNAVAILABLE_NIK
+
+
+def test_catalog_identifies_each_fixture_profile_and_distinct_mismatches() -> None:
+    catalog_path = Path(__file__).resolve().parents[2] / "mcp_bureau" / "catalog.json"
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    profiles = load_profiles()
+    expected_tools = {"verify_identity", "get_credit_report", "list_active_loans"}
+    assert all(set(case["expected"]) == expected_tools for case in catalog.values())
+
+    matching_cases = [case for case in catalog.values() if case["category"] != "identity_mismatch"]
+    assert Counter(case["nik"] for case in matching_cases) == Counter(profiles.keys())
+    for case in matching_cases:
+        profile = profiles[case["nik"]]
+        assert case["full_name"] == profile.registered_name
+        assert case["category"] == profile.category
+        assert case.get("delay_seconds") == profile.delay_seconds
+
+    mismatches = [case for case in catalog.values() if case["category"] == "identity_mismatch"]
+    identities = {(case["nik"], normalize_name(case["full_name"])) for case in mismatches}
+    assert len(identities) == len(mismatches) >= 3
+    for nik, name in identities:
+        assert name and name != normalize_name(profiles[nik].registered_name)
+    for case in mismatches:
+        assert "delay_seconds" not in case
+        assert {outcome["result"] for outcome in case["expected"].values()} == {"identity_mismatch"}

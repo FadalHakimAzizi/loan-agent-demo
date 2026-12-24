@@ -5,6 +5,7 @@ import json
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from time import monotonic
 
 import pytest
 from mcp import Client, types
@@ -15,6 +16,7 @@ from mcp_bureau.models import ActiveLoansFound, CreditReportFound, IdentityMatch
 
 TOOLS = ["verify_identity", "get_credit_report", "list_active_loans"]
 IDENTITY = {"nik": "0000000000000004", "full_name": "Contoh Tunggakan Berjalan"}
+CATALOG_PATH = Path(__file__).resolve().parents[2] / "mcp_bureau" / "catalog.json"
 
 
 def _audit_events(stderr: str) -> list[dict[str, object]]:
@@ -196,3 +198,121 @@ def test_stdio_audits_each_lookup_and_cancellation_without_identifiers(tmp_path:
 
     for applicant in (IDENTITY, unknown, malformed, mismatch, slow):
         assert all(value not in stderr for value in applicant.values())
+
+
+def test_stdio_matches_every_catalog_outcome(tmp_path: Path) -> None:
+    catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    assert catalog
+    log_path = tmp_path / "catalog-stderr.log"
+
+    async def exercise() -> None:
+        with log_path.open("w", encoding="utf-8") as stderr:
+            async with BureauClient.stdio(timeout_seconds=18, stderr=stderr) as bureau:
+                calls = {
+                    "verify_identity": bureau.verify_identity,
+                    "get_credit_report": bureau.get_credit_report,
+                    "list_active_loans": bureau.list_active_loans,
+                }
+                assert [tool.name for tool in await bureau.list_tools()] == list(calls)
+
+                async def check_outcome(
+                    scenario: str,
+                    tool: str,
+                    arguments: dict[str, object],
+                    expected: dict[str, object],
+                    delay: int | None,
+                ) -> None:
+                    started = monotonic()
+                    result = await calls[tool](arguments)
+                    assert result.model_dump(mode="json") == expected, (scenario, tool)
+                    if delay is not None:
+                        assert monotonic() - started >= delay, (scenario, tool)
+
+                for scenario, case in catalog.items():
+                    arguments = {"nik": case["nik"], "full_name": case["full_name"]}
+                    await asyncio.gather(
+                        *(
+                            check_outcome(
+                                scenario,
+                                tool,
+                                arguments,
+                                case["expected"][tool],
+                                case.get("delay_seconds"),
+                            )
+                            for tool in calls
+                        )
+                    )
+
+    asyncio.run(exercise())
+
+    stderr = log_path.read_text(encoding="utf-8")
+    request_values = {case[field] for case in catalog.values() for field in ("nik", "full_name")}
+    assert all(value not in stderr for value in request_values)
+    assert len(_audit_events(stderr)) == len(catalog) * len(TOOLS)
+    print(f"SC-001 matched {len(catalog) * len(TOOLS)} tool replies across {len(catalog)} cases")
+
+
+def test_stdio_recovers_from_negative_inputs_and_meets_response_target(tmp_path: Path) -> None:
+    catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    log_path = tmp_path / "timing-stderr.log"
+    durations: list[float] = []
+    rejected_count = 0
+    request_values = set(IDENTITY.values())
+
+    async def exercise() -> None:
+        nonlocal rejected_count
+        with log_path.open("w", encoding="utf-8") as stderr:
+            async with BureauClient.stdio(stderr=stderr) as bureau:
+                await bureau.list_tools()
+                calls = (bureau.verify_identity, bureau.get_credit_report, bureau.list_active_loans)
+                mismatch = {**IDENTITY, "full_name": "Contoh Nama Meleset"}
+                malformed = {**IDENTITY, "nik": "00-synthetic-invalid"}
+                for index in range(40):
+                    unknown = {**IDENTITY, "nik": f"00{1000 + index:014d}"}
+                    examples = (
+                        (unknown, "not_found"),
+                        (malformed, "invalid_request"),
+                        (mismatch, "identity_mismatch"),
+                    )
+                    for offset, (arguments, expected) in enumerate(examples):
+                        request_values.update(arguments.values())
+                        call = calls[(index + offset) % len(calls)]
+                        started = monotonic()
+                        outcome = await call(arguments)
+                        durations.append(monotonic() - started)
+                        assert outcome.result == expected
+                        assert "data" not in outcome.model_dump(mode="json")
+                        rejected_count += 1
+
+                for scenario in (
+                    "strong_history_01",
+                    "thin_file_01",
+                    "past_delinquency_01",
+                    "current_delinquency_01",
+                    "high_existing_debt_01",
+                    "borderline_score_600",
+                    "temporarily_unavailable",
+                ):
+                    case = catalog[scenario]
+                    arguments = {"nik": case["nik"], "full_name": case["full_name"]}
+                    request_values.update(arguments.values())
+                    for tool, call in zip(TOOLS, calls, strict=True):
+                        started = monotonic()
+                        outcome = await call(arguments)
+                        durations.append(monotonic() - started)
+                        assert outcome.model_dump(mode="json") == case["expected"][tool]
+
+    asyncio.run(exercise())
+
+    assert rejected_count >= 100
+    assert len(durations) >= 100
+    stderr = log_path.read_text(encoding="utf-8")
+    assert all(value not in stderr for value in request_values)
+    assert len(_audit_events(stderr)) == len(durations)
+    within_target = sum(duration <= 1 for duration in durations)
+    print(f"SC-002 received {rejected_count} expected rejections and completed subsequent lookups")
+    print(
+        f"SC-006 {within_target}/{len(durations)} non-slow calls within 1 s "
+        f"(max {max(durations):.3f} s)"
+    )
+    assert 100 * within_target >= 95 * len(durations)

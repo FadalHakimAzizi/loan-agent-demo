@@ -57,8 +57,9 @@ used by 001. The credit report holds historical worst delinquency separately.
 - Borderline entries include score 599 and 600 and current overdue days 30 and 31.
 - Store at least 3 mismatch cases as an existing synthetic NIK paired with a different
   synthetic name. These cases do not add duplicate profiles.
-- For each profile and mismatch, the catalog records the request name, category, expected
-  result of each tool, and delay where applicable. Only the server fixture is read at runtime.
+- `catalog.json` maps scenario names to entries with `nik`, `full_name`, `category`, and
+  `expected`. Each `expected` object contains the full result for each of the three tools.
+  The slow scenario also declares `delay_seconds`. Only the server fixture is read at runtime.
 
 ## Lookup results and logging
 

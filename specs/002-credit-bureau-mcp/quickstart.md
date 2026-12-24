@@ -8,7 +8,7 @@ profiles and run without LLM credentials or a database.
 Before the shared packaging baseline from 001 lands, run bureau tests from the repository root.
 
 ```powershell
-uv run --no-project --python 3.12 --with "mcp==2.3.0" --with "pydantic==2.14.4" --with "httpx2==2.16.2" --with "uvicorn==0.55.0" --with "pytest==9.2.0" python -m pytest tests/unit/test_bureau_lookup.py tests/integration/test_bureau_stdio.py tests/integration/test_bureau_http.py
+uv run --no-project --python 3.12 --with "mcp==2.3.0" --with "pydantic==2.14.4" --with "httpx2==2.16.2" --with "uvicorn==0.55.0" --with "pytest==9.2.0" python -m pytest -rP --show-capture=stdout tests/unit/test_bureau_lookup.py tests/integration/test_bureau_stdio.py tests/integration/test_bureau_http.py
 ```
 
 ## Shared quality gates
