@@ -16,6 +16,8 @@ MAX_DAYS_ACCEPTED_BY_LENDING = 2_147_483_647
 MAX_INSTALLMENTS_ACCEPTED_BY_LENDING = 999_999_999_999_999
 REGULAR_NIK = "0000000000000001"
 REGULAR_NAME = "Contoh Riwayat Kuat"
+THIN_FILE_NIK = "0000000000000002"
+THIN_FILE_NAME = "Contoh Riwayat Tipis"
 UNAVAILABLE_NIK = "0000000000000005"
 UNAVAILABLE_NAME = "Contoh Gangguan Layanan"
 SLOW_NIK = "0000000000000006"
@@ -419,3 +421,126 @@ def test_slow_identity_uses_reserved_delay_without_blocking_other_calls(
         assert (await asyncio.wait_for(slow_call, timeout=2)).result == "match"
 
     asyncio.run(verify_concurrent_requests())
+
+
+@pytest.mark.parametrize(
+    ("nik", "full_name", "expected_report"),
+    [
+        (
+            REGULAR_NIK,
+            REGULAR_NAME.upper(),
+            {
+                "score": 760,
+                "thin_file": False,
+                "file_age_months": 48,
+                "late_payments_24m": 0,
+                "worst_delinquency_days_24m": 0,
+                "report_date": "2026-11-25",
+            },
+        ),
+        (
+            "0000000000000003",
+            "Contoh Tunggakan Lampau",
+            {
+                "score": 645,
+                "thin_file": False,
+                "file_age_months": 36,
+                "late_payments_24m": 2,
+                "worst_delinquency_days_24m": 45,
+                "report_date": "2026-11-25",
+            },
+        ),
+    ],
+    ids=["strong-history", "past-delinquency-with-active-loan"],
+)
+def test_credit_report_returns_only_the_dated_snapshot(
+    bureau: BureauLookup, nik: str, full_name: str, expected_report: dict[str, object]
+) -> None:
+    outcome = asyncio.run(bureau.get_credit_report({"nik": nik, "full_name": full_name}))
+
+    assert outcome.model_dump(mode="json") == {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": expected_report,
+    }
+
+
+def test_credit_report_preserves_the_null_score_for_a_thin_file(bureau: BureauLookup) -> None:
+    outcome = asyncio.run(
+        bureau.get_credit_report({"nik": THIN_FILE_NIK, "full_name": THIN_FILE_NAME})
+    )
+
+    assert outcome.model_dump(mode="json") == {
+        "result": "found",
+        "message": "Thin credit file found.",
+        "data": {
+            "score": None,
+            "thin_file": True,
+            "file_age_months": 0,
+            "late_payments_24m": 0,
+            "worst_delinquency_days_24m": 0,
+            "report_date": "2026-11-25",
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_result"),
+    [
+        ({"nik": REGULAR_NIK, "full_name": THIN_FILE_NAME}, "identity_mismatch"),
+        ({"nik": REGULAR_NIK}, "invalid_request"),
+        ({"nik": UNAVAILABLE_NIK, "full_name": UNAVAILABLE_NAME}, "temporarily_unavailable"),
+    ],
+    ids=["mismatch", "invalid-arguments", "outage"],
+)
+def test_credit_report_failures_omit_identity_and_credit_data(
+    bureau: BureauLookup, arguments: dict[str, str], expected_result: str
+) -> None:
+    outcome = asyncio.run(bureau.get_credit_report(arguments)).model_dump(mode="json")
+
+    assert outcome["result"] == expected_result
+    assert set(outcome) == {"result", "message"}
+    assert all(value not in outcome["message"] for value in (REGULAR_NAME, *arguments.values()))
+
+
+def test_credit_report_keeps_serving_after_an_unknown_nik(bureau: BureauLookup) -> None:
+    async def check_recovery() -> None:
+        missing = await bureau.get_credit_report(
+            {"nik": "0000000000000999", "full_name": REGULAR_NAME}
+        )
+        assert missing.model_dump(mode="json") == {
+            "result": "not_found",
+            "message": "No bureau profile was found.",
+        }
+
+        valid = await bureau.get_credit_report({"nik": REGULAR_NIK, "full_name": REGULAR_NAME})
+        assert valid.result == "found"
+
+    asyncio.run(check_recovery())
+
+
+def test_credit_report_waits_for_the_slow_profile(
+    bureau: BureauLookup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    delays: list[int] = []
+
+    async def record_delay(seconds: int) -> None:
+        delays.append(seconds)
+
+    monkeypatch.setattr("mcp_bureau.lookup.sleep", record_delay)
+
+    outcome = asyncio.run(bureau.get_credit_report({"nik": SLOW_NIK, "full_name": SLOW_NAME}))
+
+    assert delays == [11]
+    assert outcome.model_dump(mode="json") == {
+        "result": "found",
+        "message": "Credit report found.",
+        "data": {
+            "score": 715,
+            "thin_file": False,
+            "file_age_months": 24,
+            "late_payments_24m": 0,
+            "worst_delinquency_days_24m": 0,
+            "report_date": "2026-11-25",
+        },
+    }

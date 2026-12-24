@@ -38,8 +38,8 @@ the lookup directly with valid, normalized, and rejected identities.
 The report contains the stored metrics and clearly identifies a thin file. Verify regular
 and thin reports plus mismatch and unknown outcomes without needing the loans tool.
 
-- [ ] T009 [US2] Write report tests in `tests/unit/test_bureau_lookup.py` for complete dated snapshots, null-score thin files, missing profiles, and mismatches. Compare values to explicit expectations (FR-004, FR-005, FR-007).
-- [ ] T010 [US2] Implement the credit-report lookup in `mcp_bureau/lookup.py` using the common identity and failure handling. Serialize only the report fields defined in `specs/002-credit-bureau-mcp/contracts/mcp-tools.md`.
+- [X] T009 [US2] Write report tests in `tests/unit/test_bureau_lookup.py` for complete dated snapshots, null-score thin files, missing profiles, and mismatches. Compare values to explicit expectations (FR-004, FR-005, FR-007).
+- [X] T010 [US2] Implement the credit-report lookup in `mcp_bureau/lookup.py` using the common identity and failure handling. Serialize only the report fields defined in `specs/002-credit-bureau-mcp/contracts/mcp-tools.md`.
 
 ## Phase 5: US3 — List an applicant's active loans (P1)
 

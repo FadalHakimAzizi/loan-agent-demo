@@ -9,6 +9,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from mcp_bureau.models import (
     CreditProfile,
+    CreditReportFound,
     IdentityMatch,
     LookupArguments,
     LookupFailure,
@@ -80,6 +81,14 @@ class BureauLookup:
         if isinstance(profile, LookupFailure):
             return profile
         return IdentityMatch(result="match", message="Identity matched.")
+
+    async def get_credit_report(self, arguments: object) -> CreditReportFound | LookupFailure:
+        profile = await self._resolve_profile(arguments)
+        if isinstance(profile, LookupFailure):
+            return profile
+        report = profile.report
+        message = "Thin credit file found." if report.thin_file else "Credit report found."
+        return CreditReportFound(result="found", message=message, data=report)
 
     async def _resolve_profile(self, arguments: object) -> CreditProfile | LookupFailure:
         try:

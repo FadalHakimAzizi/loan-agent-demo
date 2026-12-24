@@ -79,6 +79,12 @@ class CreditReport(_BureauRecord):
         return self
 
 
+class CreditReportFound(_BureauRecord):
+    result: Literal["found"]
+    message: str
+    data: CreditReport
+
+
 class ActiveLoan(_BureauRecord):
     lender: str = Field(pattern=r"\S")
     outstanding_balance_rp: int = Field(ge=0)
