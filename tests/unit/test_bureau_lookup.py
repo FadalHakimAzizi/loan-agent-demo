@@ -1,5 +1,6 @@
 """Verify the synthetic bureau fixture and its lookup behavior."""
 
+import asyncio
 import json
 import traceback
 from datetime import date
@@ -7,12 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from mcp_bureau.lookup import BureauFixtureError, load_profiles
+from mcp_bureau.lookup import BureauFixtureError, BureauLookup, load_profiles
 
 TEST_NIK = "0000000000000101"
 TEST_NAME = "Contoh Rekam Uji"
 MAX_DAYS_ACCEPTED_BY_LENDING = 2_147_483_647
 MAX_INSTALLMENTS_ACCEPTED_BY_LENDING = 999_999_999_999_999
+REGULAR_NIK = "0000000000000001"
+REGULAR_NAME = "Contoh Riwayat Kuat"
+UNAVAILABLE_NIK = "0000000000000005"
+UNAVAILABLE_NAME = "Contoh Gangguan Layanan"
+SLOW_NIK = "0000000000000006"
+SLOW_NAME = "Contoh Respons Lambat"
 
 
 @pytest.fixture
@@ -266,3 +273,149 @@ def test_missing_fixture_hides_local_path(tmp_path: Path) -> None:
         load_profiles(path)
 
     assert path.name not in "".join(traceback.format_exception(error.value))
+
+
+@pytest.fixture
+def bureau() -> BureauLookup:
+    return BureauLookup(load_profiles())
+
+
+@pytest.mark.parametrize(
+    "full_name",
+    [
+        REGULAR_NAME,
+        "cOnToH riwayat KUAT",
+        " \tContoh    Riwayat Kuat  ",
+        "Contoh—\u2003Riwayat, Kuat.",
+    ],
+    ids=["exact", "case", "redundant-spaces", "unicode-punctuation-and-whitespace"],
+)
+def test_identity_matches_after_normalization(bureau: BureauLookup, full_name: str) -> None:
+    arguments = {"nik": REGULAR_NIK, "full_name": full_name}
+
+    outcome = asyncio.run(bureau.verify_identity(arguments)).model_dump()
+
+    assert outcome == {"result": "match", "message": "Identity matched."}
+    assert asyncio.run(bureau.verify_identity(arguments)).model_dump() == outcome
+
+
+@pytest.mark.parametrize(
+    "full_name",
+    ["Contoh Riwayat Kuad", "Contoh RiwayatKuat", "Con toh Riwayat Kuat"],
+    ids=["spelling", "joined-words", "split-word"],
+)
+def test_identity_rejects_different_names(bureau: BureauLookup, full_name: str) -> None:
+    outcome = asyncio.run(
+        bureau.verify_identity({"nik": REGULAR_NIK, "full_name": full_name})
+    ).model_dump()
+
+    assert outcome == {"result": "identity_mismatch", "message": "Identity did not match."}
+
+
+def test_identity_reports_an_unknown_nik(bureau: BureauLookup) -> None:
+    outcome = asyncio.run(
+        bureau.verify_identity({"nik": "0000000000000999", "full_name": REGULAR_NAME})
+    ).model_dump()
+
+    assert outcome == {"result": "not_found", "message": "No bureau profile was found."}
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message_fragment"),
+    [
+        ({"full_name": REGULAR_NAME}, "NIK"),
+        ({"nik": "0001", "full_name": REGULAR_NAME}, "NIK"),
+        ({"nik": "000000000000000١", "full_name": REGULAR_NAME}, "NIK"),
+        ({"nik": "1000000000000001", "full_name": REGULAR_NAME}, "NIK"),
+        ({"nik": 1, "full_name": REGULAR_NAME}, "NIK"),
+        ({"nik": REGULAR_NIK}, "full name"),
+        ({"nik": REGULAR_NIK, "full_name": ""}, "full name"),
+        ({"nik": REGULAR_NIK, "full_name": " \t. — "}, "full name"),
+        ({"nik": REGULAR_NIK, "full_name": 13}, "full name"),
+        ({"nik": REGULAR_NIK, "full_name": REGULAR_NAME, "unexpected": "hidden"}, "only"),
+        ([], "only"),
+    ],
+    ids=[
+        "missing-nik",
+        "short-nik",
+        "non-ascii-nik",
+        "wrong-nik-prefix",
+        "numeric-nik",
+        "missing-name",
+        "empty-name",
+        "empty-normalized-name",
+        "numeric-name",
+        "unexpected-field",
+        "non-object",
+    ],
+)
+def test_identity_rejects_invalid_arguments_safely(
+    bureau: BureauLookup, arguments: object, message_fragment: str
+) -> None:
+    outcome = asyncio.run(bureau.verify_identity(arguments)).model_dump()
+
+    assert outcome["result"] == "invalid_request"
+    assert set(outcome) == {"result", "message"}
+    message = outcome["message"]
+    assert message_fragment in message
+    assert REGULAR_NIK not in message
+    assert REGULAR_NAME not in message
+    assert "unexpected" not in message
+    assert "hidden" not in message
+
+
+@pytest.mark.parametrize("nik", [UNAVAILABLE_NIK, SLOW_NIK], ids=["outage", "slow"])
+def test_reserved_profiles_require_valid_matching_identity(
+    bureau: BureauLookup, nik: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def unexpected_delay(seconds: int) -> None:
+        pytest.fail("Rejected arguments must finish before the reserved delay.")
+
+    monkeypatch.setattr("mcp_bureau.lookup.sleep", unexpected_delay)
+
+    invalid = asyncio.run(bureau.verify_identity({"nik": nik, "full_name": " "}))
+    mismatch = asyncio.run(bureau.verify_identity({"nik": nik, "full_name": REGULAR_NAME}))
+
+    assert invalid.result == "invalid_request"
+    assert mismatch.result == "identity_mismatch"
+
+
+def test_matching_reserved_outage_has_no_credit_data(bureau: BureauLookup) -> None:
+    outcome = asyncio.run(
+        bureau.verify_identity({"nik": UNAVAILABLE_NIK, "full_name": UNAVAILABLE_NAME})
+    ).model_dump()
+
+    assert outcome == {
+        "result": "temporarily_unavailable",
+        "message": "The bureau is temporarily unavailable.",
+    }
+
+
+def test_slow_identity_uses_reserved_delay_without_blocking_other_calls(
+    bureau: BureauLookup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def verify_concurrent_requests() -> None:
+        delay_started = asyncio.Event()
+        release_delay = asyncio.Event()
+
+        async def controlled_delay(seconds: int) -> None:
+            assert seconds == 11
+            delay_started.set()
+            await release_delay.wait()
+
+        monkeypatch.setattr("mcp_bureau.lookup.sleep", controlled_delay)
+        slow_call = asyncio.create_task(
+            bureau.verify_identity({"nik": SLOW_NIK, "full_name": SLOW_NAME})
+        )
+
+        await asyncio.wait_for(delay_started.wait(), timeout=2)
+        regular = await asyncio.wait_for(
+            bureau.verify_identity({"nik": REGULAR_NIK, "full_name": REGULAR_NAME}), timeout=2
+        )
+
+        assert regular.result == "match"
+        assert not slow_call.done()
+        release_delay.set()
+        assert (await asyncio.wait_for(slow_call, timeout=2)).result == "match"
+
+    asyncio.run(verify_concurrent_requests())

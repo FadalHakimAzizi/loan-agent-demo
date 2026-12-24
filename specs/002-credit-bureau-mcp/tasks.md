@@ -29,9 +29,9 @@ The validated fixture model, test inputs, and data loader support all three look
 A lookup distinguishes a match, an unknown NIK, a mismatch, and invalid input. Verify using
 the lookup directly with valid, normalized, and rejected identities.
 
-- [ ] T006 [US1] Write tests in `tests/unit/test_bureau_lookup.py` for exact identity match, letter case, redundant whitespace, punctuation, spelling and word-boundary mismatches, unknown NIK, malformed NIK, and missing or blank name. Check reserved profiles do not bypass validation or identity matching. Exercise their behavior with the delay controlled in the test.
-- [ ] T007 [US1] Implement validated inputs, Unicode name normalization per data-model.md `CreditProfile.registered_name`, and the identity lookup in `mcp_bureau/lookup.py`. Produce stable safe result messages and no data on failure per `specs/002-credit-bureau-mcp/contracts/mcp-tools.md`.
-- [ ] T008 [US1] Implement the common reserved behaviors in `mcp_bureau/lookup.py` after identity matching, including `temporarily_unavailable` and the async delay read from data-model.md `CreditProfile.delay_seconds`. Keep normal lookups independent of the delayed call.
+- [X] T006 [US1] Write tests in `tests/unit/test_bureau_lookup.py` for exact identity match, letter case, redundant whitespace, punctuation, spelling and word-boundary mismatches, unknown NIK, malformed NIK, and missing or blank name. Check reserved profiles do not bypass validation or identity matching. Exercise their behavior with the delay controlled in the test.
+- [X] T007 [US1] Implement validated inputs, Unicode name normalization per data-model.md `CreditProfile.registered_name`, and the identity lookup in `mcp_bureau/lookup.py`. Produce stable safe result messages and no data on failure per `specs/002-credit-bureau-mcp/contracts/mcp-tools.md`.
+- [X] T008 [US1] Implement the common reserved behaviors in `mcp_bureau/lookup.py` after identity matching, including `temporarily_unavailable` and the async delay read from data-model.md `CreditProfile.delay_seconds`. Keep normal lookups independent of the delayed call.
 
 ## Phase 4: US2 — Get an applicant's credit report (P1)
 

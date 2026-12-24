@@ -1,4 +1,4 @@
-"""Typed records for the synthetic bureau fixture."""
+"""Typed records for bureau fixtures, arguments, and results."""
 
 import unicodedata
 from datetime import date
@@ -35,6 +35,29 @@ def normalize_name(name: str) -> str:
 
 class _BureauRecord(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True, hide_input_in_errors=True)
+
+
+class LookupArguments(_BureauRecord):
+    nik: str = Field(pattern=SYNTHETIC_NIK_PATTERN)
+    full_name: str
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, name: str) -> str:
+        normalized_name = normalize_name(name)
+        if not normalized_name:
+            raise ValueError("A full name must contain text after normalization.")
+        return normalized_name
+
+
+class IdentityMatch(_BureauRecord):
+    result: Literal["match"]
+    message: str
+
+
+class LookupFailure(_BureauRecord):
+    result: Literal["not_found", "identity_mismatch", "invalid_request", "temporarily_unavailable"]
+    message: str
 
 
 class CreditReport(_BureauRecord):
