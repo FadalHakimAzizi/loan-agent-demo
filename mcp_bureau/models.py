@@ -4,7 +4,7 @@ import unicodedata
 from datetime import date
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
 
 # Match the storage bounds used by the lending credit assessment.
 MAX_DAYS_OVERDUE = 2_147_483_647  # PostgreSQL INTEGER
@@ -137,3 +137,8 @@ class CreditProfile(_BureauRecord):
         elif "delay_seconds" in self.model_fields_set:
             raise ValueError("Only the slow-answer profile declares a delay.")
         return self
+
+
+IDENTITY_RESPONSE = TypeAdapter(IdentityMatch | LookupFailure)
+CREDIT_REPORT_RESPONSE = TypeAdapter(CreditReportFound | LookupFailure)
+ACTIVE_LOANS_RESPONSE = TypeAdapter(ActiveLoansFound | LookupFailure)
