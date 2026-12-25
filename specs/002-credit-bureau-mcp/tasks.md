@@ -82,9 +82,9 @@ case against the server and check every minimum category count from the spec.
 
 ## Phase 9: Polish and shared packaging
 
-- [ ] T026 [P] Record the rationale for the SDK transport, access check, fixture, and audit design in `docs/design-notes.md`.
-- [ ] T027 [P] Write the Indonesian interview notes in `notes/002-penjelasan.md` with the implementation flow, key files, production trade-offs, five questions and answers, and one exercise. Keep the file gitignored.
-- [ ] T028 Run `specs/002-credit-bureau-mcp/quickstart.md` and verify deterministic results, access refusals, privacy, and the timing target. Preserve the measured output for the PR description.
+- [X] T026 [P] Record the rationale for the SDK transport, access check, fixture, and audit design in `docs/design-notes.md`.
+- [X] T027 [P] Write the Indonesian interview notes in `notes/002-penjelasan.md` with the implementation flow, key files, production trade-offs, five questions and answers, and one exercise. Keep the file gitignored.
+- [X] T028 Run `specs/002-credit-bureau-mcp/quickstart.md` and verify deterministic results, access refusals, privacy, and the timing target. Preserve the measured output for the PR description.
 - [ ] T029 After 001 merges, integrate the verified runtime pins into `pyproject.toml` and `uv.lock`. Check that the `tests/` suite and `.github/workflows/ci.yml` cover the new bureau tests along with 001.
 - [ ] T030 Run the final Ruff lint, format check, and pytest commands from `specs/002-credit-bureau-mcp/quickstart.md`. Record the actual outputs and evidence against SC-001–SC-007 before the convergence review.
 
