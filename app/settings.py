@@ -42,7 +42,6 @@ class Settings(BaseSettings):
 
     # Credit bureau (feature 002). Without a URL, it is started as a local program.
     bureau_url: str | None = None
-    bureau_command: str = "python -m mcp_bureau"
     bureau_access_key: SecretStr | None = None
     bureau_timeout_seconds: Annotated[float, Field(gt=0)] = 10
 

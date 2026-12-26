@@ -61,10 +61,12 @@ Tried out with `mcp` 2.4.1 from a worker thread with its own event loop:
 | the server process dies | `ConnectionClosedError` on this and every later call |
 | the program does not exist, or nothing listens at the URL | an error from `async with`, inside an `ExceptionGroup` for HTTP |
 
-- **Decision**: one connection per attempt. A failure while connecting does not end the attempt: every
-  bureau tool then answers "temporarily unavailable". Calls catch `MCPError`.
-- Over HTTP the key travels as `Authorization: Bearer <key>` through `create_mcp_http_client(headers=...)`,
-  and `keep_open_on_network_error=True` keeps a network error inside one call.
+- **Decision**: one connection per attempt, made with the client of feature 002. A failure while connecting
+  does not end the attempt: every bureau tool then answers "temporarily unavailable".
+- Two changes in that client came out of these tests. Over HTTP it now passes
+  `keep_open_on_network_error=True`: without it, a lost connection cancelled everything that ran inside the
+  client's context, so one bureau problem ended the attempt. And it now closes the SDK client with the
+  exception that is being handled, because closing it as if nothing had happened can hang.
 - The loop returns its result instead of raising through the client's context, because its task group
   wraps exceptions in an `ExceptionGroup`.
 

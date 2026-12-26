@@ -54,7 +54,7 @@ date leaves the system for the AI service (FR-013).
 | V. Tests first for deterministic logic | The table of allowed recommendations is tested for every combination before it is written. All tests use the scripted stand-in. | Pass |
 | VI. Evidence-backed claims | No metrics are claimed. | N/A |
 | VII. Verified dependencies | Groq and MCP checked with Context7, and the failure behaviour of the MCP client tried out; see [research.md](research.md). | Pass |
-| VIII. Visible core skills | Our own loop (`app/agent/loop.py`) on the Groq API and our own MCP client adapter (`app/agent/bureau.py`). | Pass |
+| VIII. Visible core skills | Our own loop (`app/agent/loop.py`) on the Groq API and our own MCP client adapter (`app/agent/bureau_client.py`, `app/agent/bureau.py`). | Pass |
 | IX. Simple and explainable | No agent framework, no task queue service, no second process. | Pass |
 
 **Result**: all gates pass. No violations to justify.
@@ -73,7 +73,7 @@ specs/003-ai-recommendation-agent/
 ├── quickstart.md
 ├── contracts/
 │   ├── agent-tools.md      # the 5 tools, the submission, and what the model sees
-│   ├── bureau-client.md    # what this feature expects from the MCP server of feature 002
+│   ├── bureau-client.md    # how this feature uses the bureau of feature 002
 │   └── http-api.md         # new parts of GET /applications/{id}
 ├── checklists/
 └── tasks.md                # created by /speckit-tasks
@@ -92,7 +92,8 @@ app/
 │   └── recommendation.py   # new: decisions, table of allowed recommendations, Indonesian reasons
 ├── agent/
 │   ├── ai_client.py        # new: Groq client, typed failures
-│   ├── bureau.py           # new: MCP client adapter
+│   ├── bureau_client.py    # from feature 002: the MCP client; survives a lost HTTP connection
+│   ├── bureau.py           # new: MCP tools as Groq tools, failures as tool results
 │   ├── tools.py            # new: the tools of one application and the facts they collect
 │   ├── submission.py       # new: validation of submit_recommendation
 │   ├── prompts.py          # new: system prompt and first message

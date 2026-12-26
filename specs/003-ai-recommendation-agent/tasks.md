@@ -44,7 +44,7 @@ the foundational phase; each story then proves its own behaviour.
 - [X] T011 [P] Write tests in `tests/agent/test_ai_client.py` with a fake HTTP transport for every row of the failure table in research.md section 3, the token counts, the reasoning notes, and the request that is sent (model, effort, `tool_choice`, `max_completion_tokens`, no `logprobs`)
 - [X] T012 Implement the Groq client in `app/agent/ai_client.py` so that T011 passes
 - [X] T013 [P] Write the in-memory bureau in `tests/agent/fakes.py` and tests in `tests/agent/test_bureau.py`: each result of contracts/bureau-client.md, an answer in the wrong shape, a slow answer, a bureau that cannot be reached, and the conversion of MCP tools into Groq function definitions without parameters (FR-002, FR-003, FR-009)
-- [X] T014 Implement the MCP client adapter in `app/agent/bureau.py` so that T013 passes
+- [X] T014 Implement `app/agent/bureau.py` on top of the client of feature 002 (`app/agent/bureau_client.py`) so that T013 passes; a lost HTTP connection fails one call, not the attempt
 - [X] T015 Implement the toolbox in `app/agent/tools.py`: exactly 5 tools, facts from the last successful answer, the ratio only after an active loans answer, failures as results (FR-002, FR-003, FR-005, FR-009)
 - [X] T016 Implement one attempt in `app/agent/loop.py`: an answer for every tool call, invalid and cut-off answers reported back, waiting for `retry-after`, the step limit, and a result instead of an exception (FR-004, FR-019)
 - [X] T017 Implement masked trace steps in `app/agent/trace.py`, and claiming, finishing, and cleaning up runs in `app/agent/runs.py` (FR-001, FR-006, FR-007, FR-010, FR-011, FR-016, FR-020, FR-021)

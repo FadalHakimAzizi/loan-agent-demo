@@ -10,6 +10,7 @@ from app.agent.ai_client import AiCallFailed, AiReply, InvalidToolCall, TokenUsa
 from app.db.models import Application
 from tests.agent.conftest import Harness
 from tests.agent.fakes import (
+    MATCH,
     UNAVAILABLE,
     FakeBureau,
     ScriptedAi,
@@ -103,7 +104,7 @@ def test_the_time_limit_during_an_ai_call(agent: Harness) -> None:
 
 def test_the_time_limit_during_a_tool_call(agent: Harness) -> None:
     ai = ScriptedAi(call("verify_identity"), *gather_facts(), submit("approve"))
-    bureau = FakeBureau(identity=[60.0, {"result": "match"}])
+    bureau = FakeBureau(identity=[60.0, MATCH])
     application = agent.review(ai, bureau, agent_time_limit_seconds=1.5)
     assert results(application)[:2] == [(1, "ok"), (1, "time_limit")]
     assert application.recommendation.decision == "approve"

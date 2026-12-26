@@ -8,14 +8,16 @@ import asyncio
 import copy
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from itertools import count
 from typing import Any
 
+from mcp import Client
 from mcp.server import MCPServer
 
 from app.agent.ai_client import AiReply, TokenUsage, ToolCall
 from app.agent.bureau import Bureau, connect_bureau
+from app.agent.bureau_client import BureauClient
 from app.settings import Settings
 
 _call_ids = count(1)
@@ -82,12 +84,13 @@ async def never_answers() -> AiReply:
 def report(score: int | None = 720, *, thin: bool = False, worst_days: int = 0) -> dict[str, Any]:
     return {
         "result": "found",
-        "report": {
+        "message": "Credit report found.",
+        "data": {
             "thin_file": thin,
-            "credit_score": None if thin else score,
-            "credit_file_age_months": 0 if thin else 48,
-            "late_payments_24_months": 1 if worst_days else 0,
-            "worst_days_past_due_24_months": worst_days,
+            "score": None if thin else score,
+            "file_age_months": 0 if thin else 48,
+            "late_payments_24m": 1 if worst_days else 0,
+            "worst_delinquency_days_24m": worst_days,
             "report_date": "2026-11-01",
         },
     }
@@ -98,18 +101,21 @@ def loans(*installments: int, days_overdue: int = 0) -> dict[str, Any]:
     items = [
         {
             "lender": f"Bank Contoh {number}",
-            "outstanding_balance": installment * 10,
-            "monthly_installment": installment,
+            "outstanding_balance_rp": installment * 10,
+            "monthly_installment_rp": installment,
             "status": "overdue" if days_overdue and number == 1 else "current",
-            "days_overdue": days_overdue if number == 1 else 0,
+            "current_days_overdue": days_overdue if number == 1 else 0,
         }
         for number, installment in enumerate(installments, start=1)
     ]
     return {
         "result": "found",
-        "loans": items,
-        "total_monthly_installments": sum(installments),
-        "highest_days_overdue": days_overdue,
+        "message": "Active loan lookup completed.",
+        "data": {
+            "loans": items,
+            "total_monthly_installments_rp": sum(installments),
+            "max_current_days_overdue": days_overdue,
+        },
     }
 
 
@@ -117,6 +123,7 @@ def failure(result: str) -> dict[str, Any]:
     return {"result": result, "message": "Contoh pesan."}
 
 
+MATCH = {"result": "match", "message": "Identity matched."}
 UNAVAILABLE = failure("temporarily_unavailable")
 type Answer = dict[str, Any] | float
 
@@ -131,7 +138,7 @@ class FakeBureau:
         active: Answer | list[Answer] | None = None,
     ) -> None:
         self._answers = {
-            "verify_identity": _as_list(identity or {"result": "match"}),
+            "verify_identity": _as_list(identity or MATCH),
             "get_credit_report": _as_list(credit or report()),
             "list_active_loans": _as_list(active or loans(500_000)),
         }
@@ -157,8 +164,14 @@ class FakeBureau:
 
     @asynccontextmanager
     async def open(self, settings: Settings) -> AsyncIterator[Bureau]:
-        async with connect_bureau(self.server(), settings.bureau_timeout_seconds) as bureau:
+        timeout = settings.bureau_timeout_seconds
+        async with connect_bureau(client_for(self.server(), timeout), timeout) as bureau:
             yield bureau
+
+
+def client_for(target: Any, timeout: float) -> AbstractAsyncContextManager[BureauClient]:
+    """The real client of feature 002, connected to a server in memory or to any transport."""
+    return BureauClient._connect(Client(target, read_timeout_seconds=timeout), timeout)
 
 
 def _as_list(value: Answer | list[Answer]) -> list[Answer]:

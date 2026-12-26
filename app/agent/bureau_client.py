@@ -9,6 +9,7 @@ from contextlib import (
     AsyncExitStack,
     asynccontextmanager,
     contextmanager,
+    suppress,
 )
 from typing import Self, TextIO
 
@@ -106,13 +107,18 @@ class BureauClient:
     @asynccontextmanager
     async def _connect(cls, client: Client, timeout_seconds: float) -> AsyncIterator[Self]:
         stack = AsyncExitStack()
+        with _translate_errors():
+            await stack.enter_async_context(client)
         try:
-            with _translate_errors():
-                await stack.enter_async_context(client)
             yield cls(client, timeout_seconds)
-        finally:
-            with _translate_errors():
-                await stack.aclose()
+        except BaseException:
+            # The SDK must see the exception, for example a cancellation by a time limit. Closing
+            # as if nothing had happened can hang. The original error matters more than a new one.
+            with suppress(Exception):
+                await stack.__aexit__(*sys.exc_info())
+            raise
+        with _translate_errors():
+            await stack.aclose()
 
     @classmethod
     def stdio(
@@ -136,7 +142,10 @@ class BureauClient:
             timeout=httpx2.Timeout(timeout_seconds + 5, connect=5.0),
             trust_env=False,
         ) as http_client:
-            transport = streamable_http_client(url, http_client=http_client)
+            # A lost connection fails the calls, not everything that runs in this context.
+            transport = streamable_http_client(
+                url, http_client=http_client, keep_open_on_network_error=True
+            )
             client = Client(transport, read_timeout_seconds=timeout_seconds)
             async with cls._connect(client, timeout_seconds) as bureau:
                 yield bureau

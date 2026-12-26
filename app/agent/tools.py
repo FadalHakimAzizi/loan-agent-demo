@@ -12,10 +12,8 @@ from typing import Any
 
 from app.agent.bureau import (
     BUREAU_TOOLS,
-    ActiveLoans,
     Bureau,
     BureauAnswer,
-    CreditReport,
     Person,
     to_groq_tool,
 )
@@ -26,6 +24,7 @@ from app.domain.policy import PolicyError, load_policy
 from app.domain.reasons import format_percent_number, ratio_as_percentage
 from app.domain.rules import ApplicationInput, CreditInfo, IdentityResult, evaluate
 from app.settings import get_settings
+from mcp_bureau.models import ActiveLoanList, CreditReport
 
 _NO_INPUT = {"", "{}", "null"}
 
@@ -36,16 +35,16 @@ class Facts:
 
     identity: IdentityResult = "not_confirmed"
     report: CreditReport | None = None
-    loans: ActiveLoans | None = None
+    loans: ActiveLoanList | None = None
 
     def credit_info(self) -> CreditInfo | None:
         if self.report is None and self.loans is None:
             return None
         return CreditInfo(
-            credit_score=self.report.credit_score if self.report else None,
-            current_days_overdue=self.loans.highest_days_overdue if self.loans else None,
+            credit_score=self.report.score if self.report else None,
+            current_days_overdue=self.loans.max_current_days_overdue if self.loans else None,
             existing_monthly_installments=(
-                Decimal(self.loans.total_monthly_installments) if self.loans else None
+                Decimal(self.loans.total_monthly_installments_rp) if self.loans else None
             ),
             source="bureau",
         )
@@ -139,7 +138,7 @@ class Toolbox:
         match answer.facts:
             case CreditReport() as report:
                 self.facts.report = report
-            case ActiveLoans() as loans:
+            case ActiveLoanList() as loans:
                 self.facts.loans = loans
             case None:
                 self.facts.identity = "match" if answer.result == "match" else "mismatch"
@@ -162,7 +161,7 @@ class Toolbox:
             data["message"] = "The ratio cannot be calculated without income."
         else:
             ratio = debt_service_ratio(
-                Decimal(self.facts.loans.total_monthly_installments),
+                Decimal(self.facts.loans.total_monthly_installments_rp),
                 installment,
                 application.monthly_income,
             )
