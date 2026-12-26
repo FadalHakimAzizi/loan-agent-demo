@@ -27,9 +27,11 @@ from app.domain.status import InvalidTransition
 from app.logging_setup import configure_logging
 from app.officer_actions import ActionRefused, DifferentOfficerRequired, NoteRequired
 from app.settings import get_settings
+from app.usage import VisitorLimitReached
 from app.web.applicant import router as applicant_pages
 from app.web.console import router as console_pages
 from app.web.pages import STATIC_FOLDER
+from mcp_bureau.telemetry import start_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,11 @@ async def policy_error_handler(_request: Request, exc: PolicyError) -> JSONRespo
     return error_response(
         503, "policy_invalid", "The lending policy is invalid; see the server log."
     )
+
+
+async def visitor_limit_handler(_request: Request, exc: VisitorLimitReached) -> JSONResponse:
+    message = f"{exc} Submit again after midnight, Western Indonesia Time."
+    return error_response(429, "visitor_limit", message)
 
 
 async def not_found_handler(_request: Request, _exc: ApplicationNotFound) -> JSONResponse:
@@ -83,19 +90,30 @@ async def action_refused_handler(_request: Request, exc: ActionRefused) -> JSONR
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    configure_logging(get_settings().log_level)
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    start_tracing("loan-agent", settings.otel_exporter_otlp_endpoint)
     with agent_workers():
         yield
 
 
+def health() -> dict[str, str]:
+    """Answers once the app has started. It asks neither the database nor Redis."""
+    return {"status": "ok"}
+
+
 def create_app() -> FastAPI:
-    application = FastAPI(title="Demo Lending API", lifespan=lifespan)
+    # FastAPI would add spans for every request, with its address. The address of a status page is
+    # all that protects it, and pages that refresh would bury the agent runs.
+    application = FastAPI(title="Demo Lending API", lifespan=lifespan, telemetry={"tracing": False})
     application.add_exception_handler(RequestValidationError, validation_error_handler)
     application.add_exception_handler(PolicyError, policy_error_handler)
+    application.add_exception_handler(VisitorLimitReached, visitor_limit_handler)
     application.add_exception_handler(ApplicationNotFound, not_found_handler)
     application.add_exception_handler(OfficerNotRecognized, officer_handler)
     application.add_exception_handler(InvalidTransition, invalid_transition_handler)
     application.add_exception_handler(ActionRefused, action_refused_handler)
+    application.add_api_route("/health", health, include_in_schema=False)
     application.include_router(applications_router)
     application.include_router(officer_actions_router)
     application.include_router(applicant_pages)

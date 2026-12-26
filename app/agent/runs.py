@@ -35,8 +35,14 @@ _CLAIM_LOCK = 3_003_003
 @dataclass(frozen=True)
 class ClaimedRun:
     run_id: UUID
+    application_id: UUID
     application: ApplicationInput
     application_date: date
+
+
+def lock_claims(session: Session) -> None:
+    """Make counting and claiming one step for all workers of all processes, until the commit."""
+    session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _CLAIM_LOCK})
 
 
 def claim_next_run(
@@ -55,26 +61,28 @@ def claim_next_run(
         .with_for_update()
     )
     with sessions.begin() as session:
-        # The lock makes counting and claiming one step for all workers of all processes.
-        session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _CLAIM_LOCK})
+        lock_claims(session)
         application = session.scalar(waiting.limit(1))
         if application is None:
             return None
         if not usage_allows_run():
             # No run takes place, so these applications do not wait for a free place (FR-007).
             for refused in session.scalars(waiting).all():
-                _refer(session, refused, None, "usage_limit", now)
+                refer_to_human(session, refused, None, "usage_limit", now)
             return None
         in_progress = session.scalar(
             select(func.count()).select_from(AgentRun).where(AgentRun.status == "in_progress")
         )
-        if in_progress >= max_runs:
+        # Asked again: a run may have ended, and used up the budget, since the first question.
+        if in_progress >= max_runs or not usage_allows_run():
             return None
         run = AgentRun(application=application, status="in_progress", model=model, started_at=now)
         session.add(run)
         change_status(session, application, "in_review", actor="system", now=now)
         session.flush()
-        return ClaimedRun(run.id, application_input(application), application.application_date)
+        return ClaimedRun(
+            run.id, application.id, application_input(application), application.application_date
+        )
 
 
 def store_injection_check(
@@ -95,7 +103,7 @@ def finish_run(
             if run.status == "ended":
                 return
             if isinstance(outcome, Failed):
-                _refer(session, application, run, outcome.code, now)
+                refer_to_human(session, application, run, outcome.code, now)
             else:
                 _recommend(session, application, run, outcome, now)
     except PolicyError:
@@ -156,13 +164,14 @@ def _recommend(
     change_status(session, application, "pending_approval", actor="agent", now=now)
 
 
-def _refer(
+def refer_to_human(
     session: Session,
     application: Application,
     run: AgentRun | None,
     code: FailureCode,
     now: datetime,
 ) -> None:
+    """The system's own recommendation when there is none of the AI; the caller commits."""
     session.add(
         Recommendation(
             application=application,

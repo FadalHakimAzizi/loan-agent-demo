@@ -1,8 +1,8 @@
 """ORM models for applications and everything recorded about them.
 
-Columns and constraints follow data-model.md of features 001, 003, 004, and 005. Check constraints
-are a second line of defence behind the request validation, so bad data cannot be stored even by
-code that skips the API.
+Columns and constraints follow data-model.md of features 001, 003, 004, 005, and 007. Check
+constraints are a second line of defence behind the request validation, so bad data cannot be stored
+even by code that skips the API.
 """
 
 import uuid
@@ -380,3 +380,12 @@ class Recommendation(Base):
 
     application: Mapped[Application] = relationship(back_populates="recommendation")
     final_check: Mapped[Evaluation | None] = relationship()
+
+
+class DemoReset(Base):
+    """A day on which the public demo was reset. The primary key makes a second reset impossible."""
+
+    __tablename__ = "demo_resets"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    reset_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

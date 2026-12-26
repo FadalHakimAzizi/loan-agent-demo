@@ -1,0 +1,11 @@
+# Nothing goes into the image unless it is listed here, so a new secret file can never slip in.
+*
+!app
+!mcp_bureau
+!config
+!alembic.ini
+!pyproject.toml
+!uv.lock
+**/__pycache__
+**/*.pyc
+**/.env*

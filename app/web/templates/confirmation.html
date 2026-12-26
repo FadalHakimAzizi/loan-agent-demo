@@ -3,6 +3,9 @@
 {% block content %}
 <h1>Pengajuan Anda sudah kami terima</h1>
 <div class="card">
+  {% if quota_note %}
+  <p class="message warning">{{ quota_note }}</p>
+  {% endif %}
   <p>Simpan referensi ini. Hanya dengan referensi ini status pengajuan dapat dibuka.</p>
   <p class="reference">{{ reference }}</p>
   <p><a class="button primary" href="/status/{{ reference }}">Lihat status pengajuan</a></p>

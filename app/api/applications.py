@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,7 @@ from app.api.schemas import ApplicationCreate, ApplicationCreatedOut, Applicatio
 from app.applications import FutureBirthDate, get_application, submit_application
 from app.clock import get_now
 from app.db.session import get_session
+from app.usage import one_submission
 
 router = APIRouter()
 
@@ -22,15 +23,20 @@ router = APIRouter()
     "/applications",
     response_model=ApplicationCreatedOut,
     status_code=201,
-    responses={503: {"description": "The lending policy is invalid or unavailable."}},
+    responses={
+        429: {"description": "The daily limit of this visitor is reached."},
+        503: {"description": "The lending policy is invalid or unavailable."},
+    },
 )
 def create_application(
+    request: Request,
     data: ApplicationCreate,
     session: Annotated[Session, Depends(get_session)],
     now: Annotated[datetime, Depends(get_now)],
 ) -> ApplicationCreatedOut | JSONResponse:
     try:
-        application, evaluation = submit_application(session, data.to_domain(), now)
+        with one_submission(request, now):
+            application, evaluation = submit_application(session, data.to_domain(), now)
     except FutureBirthDate:
         return validation_error_response(
             [error_item("future_date", "Birth date must not be in the future.", "birth_date")]

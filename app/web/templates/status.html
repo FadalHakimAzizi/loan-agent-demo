@@ -6,6 +6,9 @@
 <div class="card">
   <p><span class="chip {{ status }}">{{ title }}</span></p>
   <p>{{ text }}</p>
+  {% if quota_note %}
+  <p class="message warning">{{ quota_note }}</p>
+  {% endif %}
   <dl class="facts">
     <div><dt>Referensi</dt><dd class="reference">{{ reference }}</dd></div>
     <div><dt>Diajukan</dt><dd>{{ show.wib_time(submitted_at) }}</dd></div>

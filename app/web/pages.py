@@ -18,6 +18,7 @@ from starlette.exceptions import HTTPException
 
 from app.applications import ApplicationNotFound
 from app.domain.policy import PolicyError
+from app.settings import DEMO_OFFICERS, get_settings
 from app.web import display
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ _environment = Environment(
     lstrip_blocks=True,
 )
 _environment.globals["show"] = display
+_environment.globals["demo_officers"] = DEMO_OFFICERS
 _templates = Jinja2Templates(env=_environment)
 
 
@@ -56,6 +58,7 @@ class FormRefused(Exception):
 
 
 def render(request: Request, template: str, status_code: int = 200, **context: Any) -> Response:
+    context["public_demo"] = get_settings().public_demo
     return _templates.TemplateResponse(
         request=request, name=template, context=context, status_code=status_code
     )
@@ -96,6 +99,11 @@ def _error_page(request: Request, exc: Exception) -> Response:
         case ApplicationNotFound():
             status, title = 404, "Halaman tidak ditemukan"
             text = "Tidak ada pengajuan dengan referensi ini. Periksa kembali tautannya."
+            if get_settings().public_demo:
+                text += (
+                    " Data demo dihapus setiap hari pukul 00.00 WIB, jadi pengajuan dari hari "
+                    "sebelumnya sudah tidak ada."
+                )
         case FormRefused():
             status, title = 403, "Formulir tidak berlaku lagi"
             text = "Tidak ada yang diubah. Buka kembali halamannya, lalu coba lagi."

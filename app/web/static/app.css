@@ -40,6 +40,9 @@ a { color: var(--accent); }
 .top nav a { text-decoration: none; }
 .top nav a:hover { text-decoration: underline; }
 .brand { font-weight: 700; font-size: 1.1rem; text-decoration: none; }
+.notice { margin: 0; padding: 0.5rem 1.5rem; background: var(--wait-soft); color: var(--wait); }
+.switch { margin-left: auto; }
+.switch + .who { margin-left: 0; }
 .who { margin-left: auto; display: flex; align-items: center; gap: 1rem; }
 .skip { position: absolute; left: -99rem; }
 .skip:focus { left: 1rem; top: 0.5rem; background: #fff; padding: 0.5rem; z-index: 2; }
@@ -54,6 +57,8 @@ footer { padding: 1rem 1.5rem 2rem; text-align: center; color: var(--muted); fon
 }
 .card > :last-child { margin-bottom: 0; }
 .card.short { max-width: 26rem; }
+.steps { padding-left: 1.3rem; margin: 0 0 1rem; }
+.steps li { margin-bottom: 0.3rem; }
 .empty { color: var(--muted); padding: 2.5rem; text-align: center; }
 
 /* Text */

@@ -10,14 +10,17 @@ import logging
 import shutil
 import socket
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from redis import Redis
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -29,6 +32,7 @@ from evals.pii_scan import Finding, scan_text, scan_traces
 
 FIXED_NOW = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
 TABLES = (
+    "demo_resets",
     "recommendations",
     "trace_steps",
     "agent_runs",
@@ -58,6 +62,9 @@ def no_ai_service_and_no_workers() -> Iterator[None]:
         environment.setenv("GROQ_API_KEY", "")
         environment.setenv("AGENT_MAX_RUNS", "0")
         environment.setenv("BUREAU_URL", "")
+        environment.setenv("REDIS_URL", "")
+        environment.setenv("PUBLIC_DEMO", "false")
+        environment.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
         get_settings.cache_clear()
         yield
     get_settings.cache_clear()
@@ -128,6 +135,39 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
         with db_engine.begin() as connection:
             connection.execute(text(f"TRUNCATE {', '.join(TABLES)} CASCADE"))
         _fail_on(findings)
+
+
+@dataclass
+class UsageStore:
+    """The daily counters of one test. A random prefix keeps tests that run together apart."""
+
+    redis: Redis
+    prefix: str
+    environment: pytest.MonkeyPatch
+
+    def configure(self, **settings: object) -> None:
+        """Change settings, for example VISITOR_DAILY_LIMIT=1."""
+        for name, value in settings.items():
+            self.environment.setenv(name, str(value))
+        get_settings.cache_clear()
+
+    def counter_keys(self) -> list[str]:
+        return sorted(key.removeprefix(self.prefix) for key in self.redis.keys(f"{self.prefix}*"))
+
+
+@pytest.fixture
+def usage_store(monkeypatch: pytest.MonkeyPatch) -> Iterator[UsageStore]:
+    """Turn the counters on. This needs the Redis of docker-compose.yml."""
+    url = get_settings().test_redis_url
+    redis = Redis.from_url(url, decode_responses=True)
+    redis.ping()
+    store = UsageStore(redis, f"test-{uuid4().hex}:", monkeypatch)
+    store.configure(REDIS_URL=url, REDIS_KEY_PREFIX=store.prefix)
+    yield store
+    if keys := redis.keys(f"{store.prefix}*"):
+        redis.delete(*keys)
+    redis.close()
+    get_settings.cache_clear()
 
 
 @pytest.fixture

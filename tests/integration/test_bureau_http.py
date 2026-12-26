@@ -25,6 +25,7 @@ from app.agent.bureau_client import (
 from mcp_bureau.lookup import BureauLookup, load_profiles
 from mcp_bureau.models import ActiveLoansFound, CreditReportFound, IdentityMatch
 from mcp_bureau.server import build_http_app, build_server
+from tests.spans import collected_spans, tracing_view
 
 ACCESS_KEY = "synthetic-bureau-http-test-key"
 IDENTITY = {"nik": "0000000000000004", "full_name": "Contoh Tunggakan Berjalan"}
@@ -40,12 +41,12 @@ def _audit_events(log_path: Path) -> list[dict[str, object]]:
 
 
 @contextmanager
-def _run_bureau_http(log_path: Path) -> Iterator[str]:
+def _run_bureau_http(log_path: Path, **environment: str) -> Iterator[str]:
     with (
         log_path.open("w", encoding="utf-8") as stderr,
         subprocess.Popen(
             LAUNCH,
-            env={**os.environ, "BUREAU_ACCESS_KEY": ACCESS_KEY},
+            env={**os.environ, "BUREAU_ACCESS_KEY": ACCESS_KEY, **environment},
             stdout=subprocess.DEVNULL,
             stderr=stderr,
         ) as process,
@@ -261,3 +262,56 @@ def test_http_audits_lookups_and_refusals_without_applicant_data_or_keys(tmp_pat
         value not in stderr
         for value in (ACCESS_KEY, rejected_key, *IDENTITY.values(), *denied_identity.values())
     )
+
+
+def test_http_accepts_calls_under_another_host_name(bureau_http_url: str) -> None:
+    """In Docker and in the cloud the bureau is not called localhost (specs/007, FR-002)."""
+    call = {"name": "verify_identity", "arguments": IDENTITY}
+    with httpx2.Client(trust_env=False) as client:
+        for host in ("bureau:8001", "mcp-bureau.example.test"):
+            response = client.post(
+                bureau_http_url,
+                headers={
+                    "Host": host,
+                    "Authorization": f"Bearer {ACCESS_KEY}",
+                    "Accept": "application/json, text/event-stream",
+                },
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call},
+            )
+            assert response.status_code == 200, response.text
+            assert "identity" in response.text.lower()
+
+
+def test_the_bureau_continues_the_trace_of_the_lending_app(tmp_path: Path) -> None:
+    """Both services send their spans, and the bureau's belong to the caller's trace (FR-010)."""
+
+    async def look_up(url: str) -> None:
+        async with BureauClient.http(url, ACCESS_KEY) as bureau:
+            await bureau.verify_identity(IDENTITY)
+
+    with (
+        tracing_view() as view,
+        collected_spans() as own,
+        _run_bureau_http(
+            tmp_path / "stderr.log",
+            OTEL_EXPORTER_OTLP_ENDPOINT=view.address,
+            OTEL_BSP_SCHEDULE_DELAY="100",
+        ) as url,
+    ):
+        asyncio.run(look_up(url))
+        deadline = time.monotonic() + 10
+        name = "tools/call verify_identity"
+        found = []
+        while not found and time.monotonic() < deadline:
+            time.sleep(0.05)
+            found = [span for span in view.spans().get("mcp-bureau", []) if span.name == name]
+        [sent] = [
+            span
+            for span in own.get_finished_spans()
+            if span.name == "MCP send tools/call verify_identity"
+        ]
+    [received] = found
+    assert received.trace_id == sent.context.trace_id.to_bytes(16)
+    assert received.parent_span_id == sent.context.span_id.to_bytes(8)
+    assert IDENTITY["nik"] not in str(received)
+    assert IDENTITY["full_name"] not in str(received)

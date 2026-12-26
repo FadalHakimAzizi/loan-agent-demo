@@ -13,7 +13,7 @@ from typing import Annotated
 from fastapi import Depends, Form, Request, Response
 from itsdangerous import BadSignature, URLSafeSerializer
 
-from app.settings import get_settings
+from app.settings import get_settings, session_secret
 from app.web.pages import FormRefused, SignInRequired
 
 _COOKIE = "konsol"
@@ -71,11 +71,9 @@ FormSession = Annotated[ConsoleSession, Depends(session_of_form)]
 
 
 def _serializer() -> URLSafeSerializer:
-    return URLSafeSerializer(get_settings().session_secret.get_secret_value(), salt="console")
+    return URLSafeSerializer(session_secret(), salt="console")
 
 
 def _tag(officer: str) -> str:
-    settings = get_settings()
-    key = settings.officer_keys[officer].get_secret_value()
-    secret = settings.session_secret.get_secret_value()
-    return hmac.new(secret.encode(), key.encode(), hashlib.sha256).hexdigest()
+    key = get_settings().officer_keys[officer].get_secret_value()
+    return hmac.new(session_secret().encode(), key.encode(), hashlib.sha256).hexdigest()

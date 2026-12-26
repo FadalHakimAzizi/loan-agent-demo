@@ -116,7 +116,7 @@ def test_the_usage_limit_refers_every_waiting_application_without_a_run(agent: H
 
 
 def test_the_usage_limit_does_not_block_the_second_attempt(agent: Harness) -> None:
-    answers = iter([True, False, False, False])
+    answers = iter([True, True, False, False])  # Claiming asks twice.
     ai = ScriptedAi(AiCallFailed("service_error", "x"), submit("refer_to_human"))
     services = replace(agent.services(ai), usage_allows_run=lambda: next(answers))
     application_id = agent.submit()

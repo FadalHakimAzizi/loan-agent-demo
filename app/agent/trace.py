@@ -4,6 +4,7 @@ Each step is committed on its own, so the trace of a run that crashes is complet
 """
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
@@ -17,6 +18,8 @@ from app.db.models import TraceStep
 from app.domain.masking import Redactor
 
 Kind = Literal["ai_call", "tool_call", "injection_check"]
+# Called with the model and the tokens of every AI call.
+RecordUsage = Callable[[str, TokenUsage], None]
 
 
 @dataclass
@@ -28,7 +31,9 @@ class Step:
     input: dict[str, Any]
     started_at: datetime = field(default_factory=get_now)
     _clock: float = field(default_factory=time.perf_counter)
-    result: str = "time_limit"  # What stays when the time limit cancels the step.
+    # What stays when the time limit cancels the step.
+    result: str = "time_limit"
+    failed: bool = True
     output: dict[str, Any] = field(default_factory=dict)
     reasoning: str | None = None
     usage: TokenUsage = TokenUsage()
@@ -41,8 +46,10 @@ class Step:
         *,
         reasoning: str | None = None,
         usage: TokenUsage | None = None,
+        failed: bool = False,
     ) -> None:
         self.result = result
+        self.failed = failed
         self.output = output or {}
         self.reasoning = reasoning
         self.usage = usage or TokenUsage()
@@ -52,8 +59,15 @@ class Step:
 
 
 class Trace:
-    def __init__(self, sessions: sessionmaker[Session], run_id: UUID, redactor: Redactor) -> None:
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        run_id: UUID,
+        redactor: Redactor,
+        record_usage: RecordUsage,
+    ) -> None:
         self._sessions = sessions
+        self._record_usage = record_usage
         self._run_id = run_id
         self._redactor = redactor
         self._sequence = 0
@@ -62,6 +76,9 @@ class Trace:
     def add(self, step: Step) -> None:
         self._sequence += 1
         has_tokens = step.kind != "tool_call"
+        if has_tokens:
+            # Before the step is stored, so a failing database cannot hide usage from the budget.
+            self._record_usage(step.name, step.usage)
         clean = self._redactor
         with self._sessions.begin() as session:
             session.add(

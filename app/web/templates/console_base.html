@@ -3,6 +3,13 @@
 {% block width %}wide{% endblock %}
 {% block navigation %}
 <nav aria-label="Utama"><a href="/konsol">Daftar pengajuan</a></nav>
+{% if public_demo %}
+<form class="switch" method="post" action="/konsol/masuk/demo">
+  {% for officer, name in demo_officers.items() if officer != console.officer %}
+  <button class="quiet" name="officer" value="{{ officer }}">Ganti ke {{ name }}</button>
+  {% endfor %}
+</form>
+{% endif %}
 <form class="who" method="post" action="/konsol/keluar">
   <input type="hidden" name="token" value="{{ console.token }}">
   <span>Masuk sebagai <strong>{{ console.officer }}</strong></span>

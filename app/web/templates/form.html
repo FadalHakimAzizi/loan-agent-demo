@@ -26,6 +26,15 @@
 <p>Demo Lending adalah pemberi pinjaman fiktif. Jangan isi data asli Anda; pilih pemohon contoh atau
   karang data sendiri.</p>
 
+{% if public_demo %}
+<ol class="steps">
+  <li>Kirim pengajuan dengan salah satu pemohon contoh. AI meninjaunya dalam satu atau dua menit.</li>
+  <li>Buka <a href="/konsol">konsol petugas</a>, masuk sebagai Officer Demo A dengan satu klik, baca rekomendasi
+    dan jejak AI, lalu setujui.</li>
+  <li>Ganti ke Officer Demo B, lalu cairkan pinjamannya. Petugas yang menyetujui tidak boleh mencairkan.</li>
+</ol>
+{% endif %}
+
 <section class="card" aria-labelledby="contoh">
   <h2 id="contoh">Pemohon contoh</h2>
   <p class="hint">Setiap contoh punya riwayat berbeda di biro kredit tiruan. Isinya masih bisa diubah.</p>
@@ -42,6 +51,9 @@
   hx-post="/ajukan" hx-target="#isi" hx-select="#isi" hx-swap="outerHTML show:#isi:top"
   hx-disabled-elt="find button" hx-sync="this:drop"
   data-problem="Koneksi bermasalah, jadi belum pasti pengajuan Anda sudah diterima. Jika Anda mengirim lagi, pengajuan bisa tercatat dua kali.">
+  {% if refusal %}
+  <div class="message error" role="alert" tabindex="-1" autofocus>{{ refusal }}</div>
+  {% endif %}
   {% if errors %}
   <div class="message error" role="alert" tabindex="-1" autofocus>
     Pengajuan belum dikirim. Perbaiki {{ errors | length }} isian yang ditandai.
