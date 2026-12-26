@@ -1,4 +1,4 @@
-"""Insert applications and append evaluations within the caller's transaction."""
+"""Insert applications and append evaluations and status changes in the caller's transaction."""
 
 from datetime import datetime
 from uuid import UUID
@@ -6,8 +6,9 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.db.models import Application, Evaluation, RuleResult
-from app.domain.rules import EvaluationResult
+from app.db.models import Application, Decision, Evaluation, RuleResult, StatusChange
+from app.domain.rules import EvaluationResult, IdentityResult
+from app.domain.status import Actor, Status
 
 
 def insert_application(session: Session, application: Application) -> None:
@@ -16,18 +17,67 @@ def insert_application(session: Session, application: Application) -> None:
 
 
 def load_application(
-    session: Session, application_id: UUID, *, for_update: bool = False
+    session: Session, application_id: UUID, *, for_update: bool = False, nowait: bool = False
 ) -> Application | None:
     query = select(Application).where(Application.id == application_id)
     if for_update:
-        return session.scalar(query.with_for_update())
+        # populate_existing: after waiting for the lock, use the values that are stored now, not the
+        # ones this session may have read earlier.
+        return session.scalar(
+            query.with_for_update(nowait=nowait).execution_options(populate_existing=True)
+        )
     return session.scalar(
-        query.options(selectinload(Application.evaluations).selectinload(Evaluation.rule_results))
+        query.options(
+            selectinload(Application.evaluations).selectinload(Evaluation.rule_results),
+            selectinload(Application.status_changes),
+            selectinload(Application.decision).selectinload(Decision.disbursement),
+        )
+    )
+
+
+def insert_status_change(
+    session: Session,
+    application: Application,
+    *,
+    from_status: Status | None,
+    to_status: Status,
+    changed_at: datetime,
+    actor: Actor,
+    officer_id: str | None = None,
+    note: str | None = None,
+) -> None:
+    # The caller has inserted the application in this transaction or locked its row.
+    previous = session.scalar(
+        select(func.max(StatusChange.sequence)).where(StatusChange.application_id == application.id)
+    )
+    session.add(
+        StatusChange(
+            application=application,
+            sequence=(previous or 0) + 1,
+            from_status=from_status,
+            to_status=to_status,
+            changed_at=changed_at,
+            actor=actor,
+            officer_id=officer_id,
+            note=note,
+        )
+    )
+
+
+def load_final_check(session: Session, application_id: UUID) -> Evaluation | None:
+    return session.scalar(
+        select(Evaluation).where(
+            Evaluation.application_id == application_id, Evaluation.identity_result.is_not(None)
+        )
     )
 
 
 def insert_evaluation(
-    session: Session, application: Application, result: EvaluationResult, evaluated_at: datetime
+    session: Session,
+    application: Application,
+    result: EvaluationResult,
+    evaluated_at: datetime,
+    identity_result: IdentityResult | None = None,
 ) -> Evaluation:
     # The caller has inserted the application in this transaction or locked its row.
     previous = session.scalar(
@@ -47,6 +97,7 @@ def insert_evaluation(
         existing_monthly_installments=credit.existing_monthly_installments if credit else None,
         credit_source=credit.source if credit else None,
         outcome=result.outcome,
+        identity_result=identity_result,
         rule_results=[
             RuleResult(
                 rule_code=rule.rule_code,

@@ -15,6 +15,8 @@ from app.domain.reasons import RuleValues, explain_rule
 
 type RuleStatus = Literal["pass", "fail", "not_evaluated"]
 type Outcome = Literal["passed", "failed", "incomplete"]
+# The identity check result recorded with the final check of an application (feature 003).
+IdentityResult = Literal["match", "mismatch", "not_confirmed"]
 
 
 @dataclass(frozen=True)
