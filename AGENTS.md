@@ -62,6 +62,18 @@ The specs for all features are written first on one branch and merged, so featur
 | 006 Officer console | 003, 004 | Server-rendered web UI |
 | 007 Cloud deployment and observability | 005, 006 | Public demo with a cost cap |
 
+### Feature ownership
+
+| Features | Owner (builds) | Agent | Reviewer |
+|---|---|---|---|
+| 001, 002 | davaramdani | Codex | FadalHakimAzizi, with Claude Code (review only) |
+| 003, 004, 005, 006, 007 | FadalHakimAzizi | Claude Code | davaramdani, with Codex (review only) |
+
+- Since 2026-12-26, FadalHakimAzizi owns 003-007 and builds them with Claude Code. davaramdani finishes 001 and 002 with Codex.
+- The reviewer does not push to the owner's feature branches. This keeps the cross-review rule (section 4) and constitution principle IX.
+- Build order for 003-007: 004 first (it needs only 001), then 003 once 002 is on GitHub, then 005, 006, and 007.
+- Change this table only through a pull request that both humans approve.
+
 ## 4. Collaboration rules (two humans, two agents)
 
 - One feature has one owner at a time and one branch: `feat/<NNN>-<short-name>`. Pull `main` before starting. `main` is protected and changes only through pull requests.
@@ -122,6 +134,9 @@ Never put API keys, secrets, personal data, or private code into a Context7 quer
 - Python 3.12, `uv`, `ruff` (lint + format), type hints, `pytest`.
 - FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic, PostgreSQL. Use `Decimal` for money, never `float`.
 - Groq Python SDK (`groq`), MCP Python SDK. Officer console: Jinja2 + HTMX inside the FastAPI app, with no frontend build step.
+- Redis for short-lived state only: the per-visitor rate limit and the daily AI budget (007), and the
+  queue of agent runs if the 003 plan needs one. Applications, decisions, disbursements, and idempotency
+  keys stay in PostgreSQL.
 - Docker; Google Cloud Run for deployment.
 - Code, comments, commits (Conventional Commits), specs, and README are in English. Agent messages to applicants are in Indonesian.
 
