@@ -2,7 +2,7 @@
 
 import re
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Request, Response
 from pydantic import BaseModel, ValidationError
@@ -12,9 +12,16 @@ from app.api.dependencies import ApplicationId
 from app.api.schemas import ApplicationCreate
 from app.applications import FutureBirthDate, get_application, submit_application
 from app.clock import get_now
+from app.db.models import Application
 from app.db.session import get_session
+from app.usage import VisitorLimitReached, ai_quota_is_used_up, one_submission
 from app.web.demo_applicants import DEMO_APPLICANTS
-from app.web.messages import FIELD_ERRORS, FUTURE_BIRTH_DATE
+from app.web.messages import (
+    AI_QUOTA_USED_UP,
+    FIELD_ERRORS,
+    FUTURE_BIRTH_DATE,
+    visitor_limit,
+)
 from app.web.pages import PageRoute, go_to, render
 
 router = APIRouter(route_class=PageRoute, include_in_schema=False)
@@ -75,12 +82,16 @@ def submit_form(
     now: Annotated[datetime, Depends(get_now)],
 ) -> Response:
     try:
-        application, _ = submit_application(session, form.to_request().to_domain(), now)
+        data = form.to_request().to_domain()
+        with one_submission(request, now):
+            application, _ = submit_application(session, data, now)
     except ValidationError as exc:
         fields = {str(error["loc"][0]) for error in exc.errors(include_input=False)}
         return _form_page(request, form, errors={field: FIELD_ERRORS[field] for field in fields})
     except FutureBirthDate:
         return _form_page(request, form, errors={"birth_date": FUTURE_BIRTH_DATE})
+    except VisitorLimitReached as exc:
+        return _form_page(request, form, refusal=visitor_limit(exc.limit))
     return go_to(request, f"/ajukan/diterima/{application.id}")
 
 
@@ -91,7 +102,12 @@ def show_confirmation(
     session: Annotated[Session, Depends(get_session)],
 ) -> Response:
     application = get_application(session, application_id)
-    return render(request, "confirmation.html", reference=application.id)
+    return render(
+        request,
+        "confirmation.html",
+        reference=application.id,
+        quota_note=_quota_note(application),
+    )
 
 
 @router.get("/status/{id}")
@@ -101,7 +117,8 @@ def show_status(
     session: Annotated[Session, Depends(get_session)],
 ) -> Response:
     application = get_application(session, application_id)
-    # Only these values reach the template, so it cannot show anything about the review (FR-016).
+    # Only these values reach the template, so it cannot show anything about the review (spec 006,
+    # FR-016). The used-up quota is the one exception (spec 007, FR-008).
     return render(
         request,
         "status.html",
@@ -110,7 +127,22 @@ def show_status(
         amount=application.requested_amount,
         tenor=application.tenor_months,
         status=application.status,
+        quota_note=_quota_note(application),
     )
+
+
+def _quota_note(application: Application) -> str | None:
+    """Say it when no AI reviews this application because today's budget is used up."""
+    if application.status == "submitted":
+        used_up = ai_quota_is_used_up()
+    else:
+        recommendation = application.recommendation
+        used_up = (
+            application.status == "pending_approval"
+            and recommendation is not None
+            and recommendation.failure_code == "usage_limit"
+        )
+    return AI_QUOTA_USED_UP if used_up else None
 
 
 def _form_page(
@@ -119,8 +151,15 @@ def _form_page(
     *,
     chosen: str = "",
     errors: dict[str, str] | None = None,
+    refusal: str | None = None,
 ) -> Response:
-    context: dict[str, Any] = {"form": form, "errors": errors or {}, "chosen": chosen}
     return render(
-        request, "form.html", 422 if errors else 200, demos=DEMO_APPLICANTS.values(), **context
+        request,
+        "form.html",
+        429 if refusal else 422 if errors else 200,
+        demos=DEMO_APPLICANTS.values(),
+        form=form,
+        errors=errors or {},
+        refusal=refusal,
+        chosen=chosen,
     )

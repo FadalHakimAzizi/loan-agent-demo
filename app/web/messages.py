@@ -69,5 +69,17 @@ FIELD_ERRORS = {
     "purpose": "Isi tujuan pinjaman, paling banyak 500 karakter.",
 }
 FUTURE_BIRTH_DATE = "Tanggal lahir tidak boleh di masa depan."
+AI_QUOTA_USED_UP = (
+    "Kuota AI untuk hari ini sudah habis, jadi pengajuan ini langsung diperiksa oleh petugas. "
+    "Peninjauan AI berjalan lagi besok mulai pukul 00.00 WIB."
+)
 NOTE_TOO_LONG = "Keputusan tidak disimpan. Catatan paling banyak 500 karakter."
 WRONG_SIGN_IN = "Identitas petugas atau kunci salah."
+
+
+def visitor_limit(limit: int) -> str:
+    return (
+        f"Batas {limit} pengajuan per hari untuk satu pengunjung sudah tercapai. Anda dapat "
+        "mengirim pengajuan lagi besok mulai pukul 00.00 WIB. Status pengajuan dan konsol petugas "
+        "tetap dapat dibuka."
+    )

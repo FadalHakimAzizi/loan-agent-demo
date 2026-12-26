@@ -7,7 +7,7 @@ answer.
 from collections.abc import Callable
 from datetime import datetime
 from itertools import groupby
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Form, Request, Response
@@ -30,9 +30,10 @@ from app.officer_actions import (
     decide_application,
     disburse_application,
 )
+from app.settings import get_settings
 from app.web import display
 from app.web.messages import NOTE_TOO_LONG, WRONG_SIGN_IN, Message, refusal
-from app.web.pages import SIGN_IN, PageRoute, go_to, render
+from app.web.pages import SIGN_IN, FormRefused, PageRoute, go_to, render
 from app.web.sessions import (
     ConsoleSession,
     CurrentSession,
@@ -61,6 +62,20 @@ def sign_in(
     if not is_officer(officer, key):
         # One message for an unknown officer and for a wrong key.
         return render(request, "sign_in.html", 401, error=WRONG_SIGN_IN)
+    return _open_console(request, officer)
+
+
+@router.post("/masuk/demo")
+def sign_in_as_demo_officer(
+    request: Request, officer: Annotated[Literal["officer-a", "officer-b"], Form()]
+) -> Response:
+    """One click instead of a key, only in the public demo (spec 007, FR-012)."""
+    if not get_settings().public_demo:
+        raise FormRefused
+    return _open_console(request, officer)
+
+
+def _open_console(request: Request, officer: str) -> Response:
     response = go_to(request, "/konsol")
     start_session(request, response, officer)
     return response

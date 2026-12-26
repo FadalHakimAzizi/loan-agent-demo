@@ -25,6 +25,7 @@ FailureCode = Literal[
     "policy_unavailable",
     "interrupted",
     "internal_error",
+    "demo_example",
 ]
 
 FAILURE_REASONS: dict[FailureCode, str] = {
@@ -40,6 +41,7 @@ FAILURE_REASONS: dict[FailureCode, str] = {
     "policy_unavailable": "Kebijakan tidak dapat dibaca, jadi pemeriksaan akhir tidak dibuat.",
     "interrupted": "Peninjauan AI terputus sebelum selesai.",
     "internal_error": "Terjadi kesalahan pada sistem saat peninjauan AI.",
+    "demo_example": "Pengajuan contoh ini disiapkan tanpa peninjauan AI.",
 }
 
 

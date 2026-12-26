@@ -1,4 +1,4 @@
-# Local PostgreSQL for development and tests.
+# Local PostgreSQL and Redis for development and tests. The whole demo is in compose.demo.yml.
 # The password comes from .env (see .env.example); this file contains none.
 services:
   postgres:
@@ -17,6 +17,17 @@ services:
       - ./tests/postgres-init.sql:/docker-entrypoint-initdb.d/01-create-test-database.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d loan_agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      # Only this laptop can reach it, because it has no password.
+      - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10

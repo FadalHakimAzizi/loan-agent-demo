@@ -10,9 +10,10 @@ from collections.abc import Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass
 
+from opentelemetry.trace import Span
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.agent.ai_client import AiCallFailed, AiClient, InvalidToolCall, open_groq
+from app.agent.ai_client import AiCallFailed, AiClient, InvalidToolCall, TokenUsage, open_groq
 from app.agent.bureau import Bureau, open_bureau
 from app.agent.loop import Failed, Submitted, recorded, run_attempt
 from app.agent.prompts import first_messages
@@ -23,13 +24,16 @@ from app.agent.runs import (
     finish_run,
     store_injection_check,
 )
+from app.agent.spans import mark_failed, span
 from app.agent.tools import Toolbox
-from app.agent.trace import Step, Trace
+from app.agent.trace import RecordUsage, Step, Trace
 from app.clock import get_now
 from app.db.session import get_session_factory
+from app.demo_reset import reset_demo_if_due
 from app.domain.masking import Redactor
 from app.domain.recommendation import InjectionFlag
 from app.settings import Settings, get_settings
+from app.usage import UsageUnknown, ai_budget
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +45,10 @@ def _always() -> bool:
     return True
 
 
+def _count_nothing(_model: str, _usage: TokenUsage) -> None:
+    pass
+
+
 @dataclass(frozen=True)
 class AgentServices:
     """What a run needs from outside. Tests replace the AI service and the bureau."""
@@ -50,16 +58,20 @@ class AgentServices:
     # None when no AI service key is configured.
     open_ai: Callable[[Settings], AbstractAsyncContextManager[AiClient]] | None
     open_bureau: Callable[[Settings], AbstractAsyncContextManager[Bureau]] = open_bureau
-    # Feature 007 answers False when the daily AI budget is used up.
+    # The daily AI budget (feature 007). The first one raises UsageUnknown when it cannot answer.
     usage_allows_run: Callable[[], bool] = _always
+    record_usage: RecordUsage = _count_nothing
 
 
 def services_from_settings() -> AgentServices:
     settings = get_settings()
+    budget = ai_budget(settings)
     return AgentServices(
         sessions=get_session_factory(),
         settings=settings,
         open_ai=open_groq if settings.groq_api_key else None,
+        usage_allows_run=budget.allows_run if budget else _always,
+        record_usage=budget.record if budget else _count_nothing,
     )
 
 
@@ -67,23 +79,39 @@ def review_next_application(services: AgentServices) -> bool:
     """Review the application that has waited longest. Returns False when no run could start."""
     settings = services.settings
     end_lost_runs(services.sessions, now=get_now(), time_limit=settings.agent_time_limit_seconds)
-    claimed = claim_next_run(
-        services.sessions,
-        now=get_now(),
-        model=settings.llm_model,
-        max_runs=settings.agent_max_runs,
-        usage_allows_run=services.usage_allows_run,
-    )
+    try:
+        claimed = claim_next_run(
+            services.sessions,
+            now=get_now(),
+            model=settings.llm_model,
+            max_runs=settings.agent_max_runs,
+            usage_allows_run=services.usage_allows_run,
+        )
+    except UsageUnknown as exc:
+        logger.warning("No agent run starts, because the AI usage is not known: %s", exc)
+        return False
     if claimed is None:
         return False
-    try:
-        outcome = asyncio.run(_review(services, claimed))
-    except Exception:
-        logger.exception("Agent run %s failed unexpectedly", claimed.run_id)
-        outcome = Failed("internal_error")
-    finish_run(services.sessions, claimed.run_id, outcome, get_now())
+    with span(
+        "agent_run", application_id=str(claimed.application_id), run_id=str(claimed.run_id)
+    ) as run_span:
+        try:
+            outcome = asyncio.run(_review(services, claimed))
+        except Exception:
+            logger.exception("Agent run %s failed unexpectedly", claimed.run_id)
+            outcome = Failed("internal_error")
+        _describe(run_span, outcome)
+        with span("final_check"):
+            finish_run(services.sessions, claimed.run_id, outcome, get_now())
     logger.info("Agent run %s ended", claimed.run_id)
     return True
+
+
+def _describe(current: Span, outcome: Submitted | Failed) -> None:
+    failed = isinstance(outcome, Failed)
+    current.set_attribute("loan.outcome", outcome.code if failed else "submitted")
+    if failed:
+        mark_failed(current, outcome.code)
 
 
 async def _review(services: AgentServices, claimed: ClaimedRun) -> Submitted | Failed:
@@ -96,14 +124,16 @@ async def _review(services: AgentServices, claimed: ClaimedRun) -> Submitted | F
     limit = services.settings.agent_time_limit_seconds
     started = clock()
     redactor = Redactor(claimed.application.full_name)
-    trace = Trace(services.sessions, claimed.run_id, redactor)
+    trace = Trace(services.sessions, claimed.run_id, redactor, services.record_usage)
     flag = await _check_injection(services, redactor.text(claimed.application.purpose), trace)
     store_injection_check(services.sessions, claimed.run_id, flag, get_now())
     for attempt in range(1, MAX_ATTEMPTS + 1):
         trace.attempt = attempt
         # The check counts toward the first attempt, so a run never takes longer than two limits.
         deadline = min(clock() + limit, started + attempt * limit)
-        outcome = await _attempt(services, claimed, redactor, trace, deadline)
+        with span(f"attempt {attempt}", attempt=attempt) as attempt_span:
+            outcome = await _attempt(services, claimed, redactor, trace, deadline)
+            _describe(attempt_span, outcome)
         if isinstance(outcome, Submitted) or not outcome.temporary:
             break
     return outcome
@@ -135,9 +165,10 @@ async def _check_injection(services: AgentServices, purpose: str, trace: Trace) 
                 flag = "possible_injection" if answer.possible_injection else "no_sign"
                 step.finish(flag, reasoning=answer.reasoning, usage=answer.usage)
                 return flag
-            step.finish("not_checked", {"problem": "invalid_answer"}, usage=answer.usage)
+            problem = {"problem": "invalid_answer"}
+            step.finish("not_checked", problem, usage=answer.usage, failed=True)
             return "not_checked"
-        step.finish("not_checked", {"problem": problem})
+        step.finish("not_checked", {"problem": problem}, failed=True)
         return "not_checked"
 
 
@@ -172,8 +203,18 @@ async def _attempt(
     return outcome
 
 
+def _reset_demo(services: AgentServices) -> None:
+    if not services.settings.public_demo:
+        return
+    try:
+        reset_demo_if_due(services.sessions, get_now())
+    except Exception:
+        logger.exception("The daily reset failed and will be tried again")
+
+
 def _work(services: AgentServices, stopping: threading.Event) -> None:
     while not stopping.is_set():
+        _reset_demo(services)
         try:
             reviewed = review_next_application(services)
         except Exception:  # For example the database is away: keep the worker alive.
@@ -199,6 +240,8 @@ def agent_workers() -> Iterator[None]:
     ]
     if threads and services.open_ai is None:
         logger.warning("GROQ_API_KEY is not set: every application will be referred to a human")
+    # Before the first page is served, so nobody sees yesterday's data.
+    _reset_demo(services)
     for thread in threads:
         thread.start()
     try:

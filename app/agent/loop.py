@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.agent.ai_client import AiCallFailed, AiClient, AiReply, InvalidToolCall, ToolCall
+from app.agent.spans import step_span
 from app.agent.submission import SUBMIT_TOOL, InvalidSubmission, Submission, parse_submission
 from app.agent.tools import Facts, Toolbox, ToolResult
 from app.agent.trace import Step
@@ -44,7 +45,8 @@ class Failed:
 def recorded(step: Step, record: RecordStep) -> Iterator[Step]:
     """Record the step however it ends, also when the time limit cancels it."""
     try:
-        yield step
+        with step_span(step):
+            yield step
     finally:
         step.stop_clock()
         record(step)
@@ -109,13 +111,15 @@ async def _ask(ai: AiClient, messages: list[dict], tools: list[dict], step: Step
     try:
         reply = await ai.complete(messages, tools)
     except InvalidToolCall as exc:
-        step.finish("invalid_tool_call", {"generated": exc.generated})
+        step.finish("invalid_tool_call", {"generated": exc.generated}, failed=True)
         raise
     except AiCallFailed as exc:
-        step.finish(exc.code, {"detail": exc.detail, "retry_after_seconds": exc.retry_after})
+        problem = {"detail": exc.detail, "retry_after_seconds": exc.retry_after}
+        step.finish(exc.code, problem, failed=True)
         raise
+    cut_off = reply.finish_reason == "length"
     step.finish(
-        "cut_off" if reply.finish_reason == "length" else "ok",
+        "cut_off" if cut_off else "ok",
         {
             "finish_reason": reply.finish_reason,
             "content": reply.content,
@@ -125,6 +129,7 @@ async def _ask(ai: AiClient, messages: list[dict], tools: list[dict], step: Step
         },
         reasoning=reply.reasoning,
         usage=reply.usage,
+        failed=cut_off,
     )
     return reply
 
@@ -138,7 +143,7 @@ async def _run_tool(
                 submission = parse_submission(call.arguments)
             except InvalidSubmission as exc:
                 result = ToolResult("invalid_submission", False, {"problems": exc.problems})
-                step.finish(result.result, result.data)
+                step.finish(result.result, result.data, failed=True)
                 return result
             step.finish("accepted")
             return submission
@@ -146,7 +151,7 @@ async def _run_tool(
     recorded_input = toolbox.recorded_input(call.name, call.arguments)
     with recorded(Step("tool_call", call.name, recorded_input), record) as step:
         result = await toolbox.call(call.name, call.arguments)
-        step.finish(result.result, result.data)
+        step.finish(result.result, result.data, failed=not result.ok)
         return result
 
 

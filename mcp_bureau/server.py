@@ -10,6 +10,7 @@ from time import monotonic_ns
 
 from mcp import MCPError, types
 from mcp.server import Server, ServerRequestContext
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -116,7 +117,14 @@ def build_http_app(server: Server, access_key: str) -> ASGIApp:
     if not access_key or not all("!" <= char <= "~" for char in access_key):
         raise BureauAccessKeyError("HTTP mode requires a valid BUREAU_ACCESS_KEY.")
     expected_key = access_key.encode("ascii")
-    mcp_app = server.streamable_http_app(stateless_http=True, json_response=True)
+    # The SDK accepts only the host name localhost by default, as a protection of servers without a
+    # login against other web pages. Here every call needs the access key, and in a container or in
+    # the cloud the server has another name.
+    mcp_app = server.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":

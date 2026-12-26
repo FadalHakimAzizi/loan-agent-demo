@@ -64,6 +64,9 @@ Checked on 2026-12-26 with Context7 (`/redis/redis-py`, `/open-telemetry/opentel
 - Span names and token attributes follow the OpenTelemetry conventions for generative AI.
 - An exporter of our own masks every text and drops recorded exceptions, because the SDK's client records
   exceptions whose text we do not control.
+- **Found while implementing**: FastAPI 0.165 makes spans of its own for every request once tracing is on, with
+  the address of the page. An application's reference is all that protects its status page, so this is switched
+  off and only agent runs are traced.
 - Cloud Trace accepts OTLP at `telemetry.googleapis.com` with Google credentials. 2.5 million spans a month
   are free; a run makes about 30.
 - **Alternative considered**: Langfuse or another LLM tracing product. It would show prompts nicely, but the

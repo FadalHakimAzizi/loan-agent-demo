@@ -2,6 +2,17 @@
 {% block title %}Masuk petugas{% endblock %}
 {% block content %}
 <h1>Masuk ke konsol petugas</h1>
+{% if public_demo %}
+<form class="card" method="post" action="/konsol/masuk/demo">
+  <p>Konsol ini memakai data sintetis, jadi Anda boleh mencoba semua tombolnya. Petugas yang menyetujui
+    pinjaman tidak boleh mencairkannya; untuk itu masuk sebagai petugas yang lain.</p>
+  <p class="buttons">
+    {% for officer, name in demo_officers.items() %}
+    <button class="primary" name="officer" value="{{ officer }}">Masuk sebagai {{ name }}</button>
+    {% endfor %}
+  </p>
+</form>
+{% else %}
 <form class="card short" method="post" action="/konsol/masuk">
   {% if error %}
   <div class="message error" role="alert">{{ error }}</div>
@@ -16,4 +27,5 @@
   </div>
   <button class="primary">Masuk</button>
 </form>
+{% endif %}
 {% endblock %}

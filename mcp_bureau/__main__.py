@@ -38,6 +38,10 @@ def main() -> None:
     except (BureauFixtureError, BureauAccessKeyError) as error:
         parser.exit(1, f"{error}\n")
 
+    # Imported here, because the stdio server starts for every agent run and must start quickly.
+    from mcp_bureau.telemetry import start_tracing
+
+    start_tracing("mcp-bureau", os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"))
     uvicorn.run(app, host=options.host, port=options.port, access_log=False)
 
 

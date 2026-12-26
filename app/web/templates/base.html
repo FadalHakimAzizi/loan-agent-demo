@@ -29,6 +29,10 @@
     </nav>
     {% endblock %}
   </header>
+  {% if public_demo %}
+  <p class="notice"><strong>Demo publik.</strong> Isi hanya data fiktif. Semua data demo dihapus setiap hari
+    pukul 00.00 WIB.</p>
+  {% endif %}
   <div id="gangguan" class="message error" role="alert" hidden></div>
   <main id="isi" class="{% block width %}narrow{% endblock %}">
     {% block content %}{% endblock %}
