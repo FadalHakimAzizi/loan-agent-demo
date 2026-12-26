@@ -28,6 +28,9 @@ from app.settings import get_settings
 
 FIXED_NOW = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
 TABLES = (
+    "recommendations",
+    "trace_steps",
+    "agent_runs",
     "disbursements",
     "decisions",
     "status_changes",
@@ -42,6 +45,18 @@ OFFICER_KEYS = {
 _UNMASKED_IDENTIFIER = re.compile(
     r"(?<!\d)00[0-9]{14}(?!\d)|(?<![\d+])(?:\+62|62|0)[ -]?8(?:[ -]?[0-9]){7,11}(?!\d)"
 )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_ai_service_and_no_workers() -> Iterator[None]:
+    """Tests never use a real AI service key, and only a test that asks for a worker gets one."""
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("GROQ_API_KEY", "")
+        environment.setenv("AGENT_MAX_RUNS", "0")
+        environment.setenv("BUREAU_URL", "")
+        get_settings.cache_clear()
+        yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture(scope="session", autouse=True)

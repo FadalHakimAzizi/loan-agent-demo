@@ -36,6 +36,10 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest]
 testpaths = ["tests"]
+# A test without parameters fails instead of being skipped without notice.
+empty_parameter_set_mark = "fail_at_collect"
+# Print where every thread is when a test hangs.
+faulthandler_timeout = 60
 addopts = ["-ra", "--strict-markers", "-m", "not live"]
 markers = [
     "live: calls the real AI service; run only on purpose with -m live",

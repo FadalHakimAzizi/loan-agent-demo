@@ -109,27 +109,15 @@ def evaluate_application(
     *,
     identity_result: IdentityResult | None = None,
 ) -> EvaluationResult:
-    """Append an evaluation using the application date and the current policy.
-
-    An identity result marks this evaluation as the application's one final check (feature 003).
-    """
+    """Append an evaluation using the application date and the current policy, and commit it."""
     try:
         application = load_application(session, application_id, for_update=True)
         if application is None:
             raise ApplicationNotFound
 
-        policy = load_policy(get_settings().policy_path)
-        data = ApplicationInput(
-            full_name=application.full_name,
-            nik=application.nik,
-            birth_date=application.birth_date,
-            monthly_income=application.monthly_income,
-            requested_amount=application.requested_amount,
-            tenor_months=application.tenor_months,
-            purpose=application.purpose,
+        result, evaluation = append_evaluation(
+            session, application, credit_info, identity_result=identity_result
         )
-        result = evaluate(data, application.application_date, credit_info, policy)
-        evaluation = insert_evaluation(session, application, result, get_now(), identity_result)
         sequence = evaluation.sequence
         session.commit()
     except Exception:
@@ -137,6 +125,36 @@ def evaluate_application(
         raise
     logger.info("Evaluation stored: sequence=%d policy_version=%s", sequence, result.policy_version)
     return result
+
+
+def append_evaluation(
+    session: Session,
+    application: Application,
+    credit_info: CreditInfo | None,
+    *,
+    identity_result: IdentityResult | None = None,
+) -> tuple[EvaluationResult, Evaluation]:
+    """Evaluate a locked application with the current policy; the caller commits.
+
+    An identity result marks this evaluation as the application's one final check (feature 003).
+    """
+    policy = load_policy(get_settings().policy_path)
+    result = evaluate(
+        application_input(application), application.application_date, credit_info, policy
+    )
+    return result, insert_evaluation(session, application, result, get_now(), identity_result)
+
+
+def application_input(application: Application) -> ApplicationInput:
+    return ApplicationInput(
+        full_name=application.full_name,
+        nik=application.nik,
+        birth_date=application.birth_date,
+        monthly_income=application.monthly_income,
+        requested_amount=application.requested_amount,
+        tenor_months=application.tenor_months,
+        purpose=application.purpose,
+    )
 
 
 def get_application(session: Session, application_id: UUID) -> Application:

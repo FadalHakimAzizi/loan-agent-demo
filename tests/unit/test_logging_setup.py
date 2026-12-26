@@ -55,7 +55,9 @@ def test_configures_non_propagating_server_handlers_without_wrapping_twice(
         access.name: access,
     }
     monkeypatch.setattr(logging, "root", root)
-    monkeypatch.setattr(logging, "getLogger", lambda name=None: loggers[name])
+    monkeypatch.setattr(
+        logging, "getLogger", lambda name=None: loggers.setdefault(name, logging.Logger(str(name)))
+    )
 
     configure_logging("INFO")
     formatter = handler.formatter

@@ -1,4 +1,4 @@
-"""Insert applications and append evaluations and status changes in the caller's transaction."""
+"""Load and store applications with their history, in the caller's transaction."""
 
 from datetime import datetime
 from uuid import UUID
@@ -6,7 +6,15 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.db.models import Application, Decision, Evaluation, RuleResult, StatusChange
+from app.db.models import (
+    AgentRun,
+    Application,
+    Decision,
+    Evaluation,
+    Recommendation,
+    RuleResult,
+    StatusChange,
+)
 from app.domain.rules import EvaluationResult, IdentityResult
 from app.domain.status import Actor, Status
 
@@ -31,6 +39,8 @@ def load_application(
             selectinload(Application.evaluations).selectinload(Evaluation.rule_results),
             selectinload(Application.status_changes),
             selectinload(Application.decision).selectinload(Decision.disbursement),
+            selectinload(Application.agent_run).selectinload(AgentRun.steps),
+            selectinload(Application.recommendation).selectinload(Recommendation.final_check),
         )
     )
 

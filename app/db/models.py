@@ -1,7 +1,6 @@
-"""ORM models for applications, evaluations, decisions, disbursements, and the status history.
+"""ORM models for applications and everything recorded about them.
 
-Columns and constraints follow data-model.md of specs/001-loan-intake-policy and
-specs/004-officer-approval-disbursement. Check constraints are a
+Columns and constraints follow data-model.md of features 001, 003, and 004. Check constraints are a
 second line of defence behind the request validation, so bad data cannot be stored even by code
 that skips the API.
 """
@@ -33,6 +32,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.domain.limits import MAX_MONEY, MAX_TENOR_MONTHS
+from app.domain.recommendation import FailureCode, Recommended, Source
 from app.domain.status import Actor, Status
 
 _STATUS_VALUES = "'submitted', 'in_review', 'pending_approval', 'approved', 'rejected', 'disbursed'"
@@ -77,6 +77,8 @@ class Application(Base):
         back_populates="application", order_by="StatusChange.sequence"
     )
     decision: Mapped["Decision | None"] = relationship(back_populates="application")
+    agent_run: Mapped["AgentRun | None"] = relationship(back_populates="application")
+    recommendation: Mapped["Recommendation | None"] = relationship(back_populates="application")
 
 
 class Evaluation(Base):
@@ -241,3 +243,128 @@ class Disbursement(Base):
     disbursed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     approval: Mapped[Decision] = relationship(back_populates="disbursement")
+
+
+class AgentRun(Base):
+    """One review by the AI agent. The unique application makes a second run impossible."""
+
+    __tablename__ = "agent_runs"
+    __table_args__ = (
+        UniqueConstraint("application_id"),
+        CheckConstraint("status IN ('in_progress', 'ended')", name="status_values"),
+        CheckConstraint(
+            "ended_as IS NULL OR ended_as IN ('submitted', 'failed', 'limit_reached')",
+            name="ended_as_values",
+        ),
+        CheckConstraint(
+            "(status = 'ended') = (ended_at IS NOT NULL)"
+            " AND (status = 'ended') = (ended_as IS NOT NULL)",
+            name="ended_is_complete",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    application_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("applications.id"))
+    status: Mapped[str] = mapped_column(String(12))
+    model: Mapped[str] = mapped_column(String(100))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_as: Mapped[str | None] = mapped_column(String(15))
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cached_input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+
+    application: Mapped[Application] = relationship(back_populates="agent_run")
+    steps: Mapped[list["TraceStep"]] = relationship(
+        back_populates="run", order_by="TraceStep.sequence"
+    )
+
+
+class TraceStep(Base):
+    """One AI call or tool call of a run. Every text in it is masked before it gets here."""
+
+    __tablename__ = "trace_steps"
+    __table_args__ = (
+        CheckConstraint("sequence >= 1", name="sequence_positive"),
+        CheckConstraint("attempt IN (1, 2)", name="attempt_values"),
+        CheckConstraint("kind IN ('ai_call', 'tool_call')", name="kind_values"),
+        CheckConstraint("duration_ms >= 0", name="duration_non_negative"),
+        CheckConstraint(
+            "(kind = 'ai_call') = (input_tokens IS NOT NULL)"
+            " AND (kind = 'ai_call') = (cached_input_tokens IS NOT NULL)"
+            " AND (kind = 'ai_call') = (output_tokens IS NOT NULL)",
+            name="only_ai_calls_have_tokens",
+        ),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agent_runs.id"), primary_key=True)
+    sequence: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    attempt: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(100))
+    result: Mapped[str] = mapped_column(String(40))
+    input: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    output: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    reasoning: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    cached_input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+
+    run: Mapped[AgentRun] = relationship(back_populates="steps")
+
+
+class Recommendation(Base):
+    """The outcome for the officer. Only a kept AI recommendation can be anything but a referral."""
+
+    __tablename__ = "recommendations"
+    __table_args__ = (
+        UniqueConstraint("run_id"),
+        CheckConstraint(
+            "decision IN ('approve', 'reject', 'refer_to_human')", name="decision_values"
+        ),
+        CheckConstraint(
+            "original_decision IS NULL"
+            " OR original_decision IN ('approve', 'reject', 'refer_to_human')",
+            name="original_decision_values",
+        ),
+        CheckConstraint(
+            "source IN ('ai', 'replaced_by_system', 'system_fallback')", name="source_values"
+        ),
+        CheckConstraint(
+            "source <> 'ai' OR (run_id IS NOT NULL AND final_check_id IS NOT NULL"
+            " AND original_decision IS NOT NULL AND original_decision = decision"
+            " AND replacement_reason IS NULL AND failure_code IS NULL)",
+            name="ai_is_kept_after_a_final_check",
+        ),
+        CheckConstraint(
+            "source <> 'replaced_by_system' OR (decision = 'refer_to_human'"
+            " AND run_id IS NOT NULL AND final_check_id IS NOT NULL"
+            " AND original_decision IS NOT NULL AND replacement_reason IS NOT NULL"
+            " AND failure_code IS NULL)",
+            name="replaced_is_a_referral",
+        ),
+        CheckConstraint(
+            "source <> 'system_fallback' OR (decision = 'refer_to_human'"
+            " AND original_decision IS NULL AND replacement_reason IS NULL"
+            " AND failure_code IS NOT NULL)",
+            name="fallback_is_a_referral",
+        ),
+    )
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("applications.id"), primary_key=True
+    )
+    run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_runs.id"))
+    decision: Mapped[Recommended] = mapped_column(String(20))
+    source: Mapped[Source] = mapped_column(String(20))
+    original_decision: Mapped[Recommended | None] = mapped_column(String(20))
+    reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    replacement_reason: Mapped[str | None] = mapped_column(Text)
+    failure_code: Mapped[FailureCode | None] = mapped_column(String(30))
+    final_check_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("evaluations.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    application: Mapped[Application] = relationship(back_populates="recommendation")
+    final_check: Mapped[Evaluation | None] = relationship()
