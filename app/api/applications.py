@@ -2,20 +2,16 @@
 
 from datetime import datetime
 from typing import Annotated
-from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.api.errors import error_item, not_found_response, validation_error_response
+from app.api.dependencies import ApplicationId
+from app.api.errors import error_item, validation_error_response
+from app.api.officers import CurrentOfficer
 from app.api.schemas import ApplicationCreate, ApplicationCreatedOut, ApplicationOut, EvaluationOut
-from app.applications import (
-    ApplicationNotFound,
-    FutureBirthDate,
-    get_application,
-    submit_application,
-)
+from app.applications import FutureBirthDate, get_application, submit_application
 from app.clock import get_now
 from app.db.session import get_session
 
@@ -50,18 +46,14 @@ def create_application(
 @router.get(
     "/applications/{id}",
     response_model=ApplicationOut,
-    responses={404: {"description": "Application not found."}},
+    responses={
+        401: {"description": "Not a known officer with their own key."},
+        404: {"description": "Application not found."},
+    },
 )
 def read_application(
-    id: str, session: Annotated[Session, Depends(get_session)]
-) -> ApplicationOut | JSONResponse:
-    try:
-        application_id = UUID(id)
-    except ValueError:
-        return not_found_response()
-
-    try:
-        application = get_application(session, application_id)
-    except ApplicationNotFound:
-        return not_found_response()
-    return ApplicationOut.from_record(application)
+    _officer_id: CurrentOfficer,
+    application_id: ApplicationId,
+    session: Annotated[Session, Depends(get_session)],
+) -> ApplicationOut:
+    return ApplicationOut.from_record(get_application(session, application_id))

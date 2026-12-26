@@ -1,15 +1,15 @@
-"""HTTP request validation and response models for application intake."""
+"""HTTP request validation and response models for applications and officer actions."""
 
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.db.models import Application, Evaluation
+from app.db.models import Application, Decision, Disbursement, Evaluation, StatusChange
 from app.domain.limits import MAX_MONEY, MAX_TENOR_MONTHS
 from app.domain.masking import mask_nik, mask_text
 from app.domain.reasons import RuleValues, format_percent_number, ratio_as_percentage
@@ -17,6 +17,12 @@ from app.domain.rules import ApplicationInput
 
 _NIK = re.compile(r"^00[0-9]{14}$")
 _ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _without_null_characters(value: str) -> str:
+    if "\x00" in value:  # PostgreSQL cannot store it.
+        raise PydanticCustomError("null_character", "Text must not contain null characters.")
+    return value
 
 
 class ApplicationCreate(BaseModel):
@@ -54,9 +60,7 @@ class ApplicationCreate(BaseModel):
     @field_validator("full_name", "purpose")
     @classmethod
     def reject_null_characters(cls, value: str) -> str:
-        if "\x00" in value:
-            raise PydanticCustomError("null_character", "Text must not contain null characters.")
-        return value
+        return _without_null_characters(value)
 
     def to_domain(self) -> ApplicationInput:
         return ApplicationInput(
@@ -171,6 +175,94 @@ class LatestEvaluationOut(BaseModel):
         )
 
 
+class DecisionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approve", "reject"]
+    note: Annotated[str | None, Field(max_length=500)] = None
+
+    @field_validator("note")
+    @classmethod
+    def treat_a_blank_note_as_none(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return _without_null_characters(value)
+
+
+class DecisionOut(BaseModel):
+    decision: str
+    officer_id: str
+    decided_at: datetime
+    note: str | None
+    policy_exception: bool
+
+    @classmethod
+    def from_record(cls, decision: Decision) -> "DecisionOut":
+        return cls(
+            decision=decision.decision,
+            officer_id=decision.officer_id,
+            decided_at=decision.decided_at,
+            note=_masked_note(decision.note),
+            policy_exception=decision.policy_exception,
+        )
+
+
+class DecisionResultOut(BaseModel):
+    application_id: UUID
+    status: str
+    decision: DecisionOut
+
+
+class DisbursementOut(BaseModel):
+    reference: str
+    amount: int
+    officer_id: str
+    approved_by: str
+    idempotency_key: str
+    disbursed_at: datetime
+
+    @classmethod
+    def from_record(cls, disbursement: Disbursement) -> "DisbursementOut":
+        return cls(
+            reference=disbursement.reference,
+            amount=int(disbursement.amount),
+            officer_id=disbursement.officer_id,
+            approved_by=disbursement.approved_by,
+            idempotency_key=disbursement.idempotency_key,
+            disbursed_at=disbursement.disbursed_at,
+        )
+
+
+class DisbursementResultOut(BaseModel):
+    application_id: UUID
+    status: str
+    disbursement: DisbursementOut
+
+
+class StatusChangeOut(BaseModel):
+    from_status: str | None
+    to_status: str
+    changed_at: datetime
+    actor: str
+    officer_id: str | None
+    note: str | None
+
+    @classmethod
+    def from_record(cls, change: StatusChange) -> "StatusChangeOut":
+        return cls(
+            from_status=change.from_status,
+            to_status=change.to_status,
+            changed_at=change.changed_at,
+            actor=change.actor,
+            officer_id=change.officer_id,
+            note=_masked_note(change.note),
+        )
+
+
+def _masked_note(note: str | None) -> str | None:
+    return mask_text(note) if note is not None else None
+
+
 class ApplicationOut(BaseModel):
     id: UUID
     status: str
@@ -185,10 +277,15 @@ class ApplicationOut(BaseModel):
     submitted_at: datetime
     application_date: date
     evaluations: list[EvaluationDetailOut]
+    decision: DecisionOut | None
+    disbursement: DisbursementOut | None
+    status_history: list[StatusChangeOut]
 
     @classmethod
     def from_record(cls, application: Application) -> "ApplicationOut":
         evaluations = application.evaluations
+        decision = application.decision
+        disbursement = decision.disbursement if decision else None
         return cls(
             id=application.id,
             status=application.status,
@@ -205,4 +302,9 @@ class ApplicationOut(BaseModel):
             submitted_at=application.submitted_at,
             application_date=application.application_date,
             evaluations=[EvaluationDetailOut.from_record(evaluation) for evaluation in evaluations],
+            decision=DecisionOut.from_record(decision) if decision else None,
+            disbursement=DisbursementOut.from_record(disbursement) if disbursement else None,
+            status_history=[
+                StatusChangeOut.from_record(change) for change in application.status_changes
+            ],
         )

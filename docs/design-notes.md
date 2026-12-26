@@ -89,3 +89,31 @@ current outcome and overlook failed rules. Add a short summary of the latest out
 rules and reasons that determined it. Reversing the history would address which evaluation
 appears first, and readers would still need to scan all seven rules. The summary lets the history
 follow its existing chronological contract.
+
+## 2026-12-26: Let PostgreSQL refuse a wrong payout
+
+A disbursement has a composite foreign key to the decision it relies on, together with checks that the
+decision is an approval and that the paying officer is not the approver. Its primary key is the
+application. A script or a bug that skips the API therefore cannot store an unapproved, self-approved, or
+second payout. Python checks the same rules first, only to give a clear message. A trigger could do the
+same, but it would hide the rule in procedural SQL.
+
+## 2026-12-26: Keep the idempotency key on the disbursement
+
+One key makes at most one disbursement, and the stored row is the result that a repeated request gets
+back. A separate table of stored responses would help with many endpoints; here there is one. Redis was
+not used for this: the key must live as long as the loan and be written in the same transaction as the
+payout.
+
+## 2026-12-26: Wait for the lock on a decision, do not wait on a disbursement
+
+Both actions lock the application row. A second decision waits a moment, sees the new status, and is
+refused with the right message. A disbursement uses `NOWAIT`, so a repeated request that arrives while the
+first is still running is told to repeat later. A locked load also refreshes the object, because
+a SQLAlchemy session otherwise keeps the values it read before it waited.
+
+## 2026-12-26: One answer for every failed officer check
+
+No headers, an unknown officer, and another officer's key all give the same 401, before the body or the
+application is looked at. The caller cannot find out which officers or applications exist. Two officers
+with the same key are refused at start-up, because one person could then approve and pay the same loan.

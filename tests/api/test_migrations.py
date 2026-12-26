@@ -1,6 +1,8 @@
 """The first migration creates the schema of data-model.md, including its database checks."""
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -35,4 +37,30 @@ def test_database_accepts_a_synthetic_nik(db_session: Session):
 def test_database_rejects_a_nik_that_is_not_synthetic(db_session: Session, nik: str):
     with pytest.raises(IntegrityError, match="ck_applications_nik_format"):
         db_session.execute(INSERT_APPLICATION, {"nik": nik})
+    db_session.rollback()
+
+
+def test_models_and_migrations_describe_the_same_schema(db_engine: Engine):
+    config = Config("alembic.ini")
+    with db_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.check(config)
+
+
+def test_migration_0003_can_be_undone_and_gives_old_applications_a_history(db_session: Session):
+    config = Config("alembic.ini")
+    connection = db_session.connection()
+    config.attributes["connection"] = connection
+    command.downgrade(config, "0002")
+    db_session.execute(INSERT_APPLICATION, {"nik": "0012345678901234"})
+    command.upgrade(config, "head")
+
+    history = db_session.execute(
+        text(
+            "SELECT s.sequence, s.from_status, s.to_status, s.actor, "
+            "s.changed_at = a.submitted_at AS at_submission "
+            "FROM status_changes s JOIN applications a ON a.id = s.application_id"
+        )
+    ).all()
+    assert [tuple(row) for row in history] == [(1, None, "submitted", "system", True)]
     db_session.rollback()

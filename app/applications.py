@@ -9,11 +9,23 @@ from sqlalchemy.orm import Session
 
 from app.clock import get_now
 from app.db.models import Application, Evaluation
-from app.db.repository import insert_application, insert_evaluation, load_application
+from app.db.repository import (
+    insert_application,
+    insert_evaluation,
+    insert_status_change,
+    load_application,
+)
 from app.domain.dates import application_date_wib
 from app.domain.masking import mask_nik
 from app.domain.policy import load_policy
-from app.domain.rules import ApplicationInput, CreditInfo, EvaluationResult, evaluate
+from app.domain.rules import (
+    ApplicationInput,
+    CreditInfo,
+    EvaluationResult,
+    IdentityResult,
+    evaluate,
+)
+from app.domain.status import Actor, Status, check_transition
 from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -41,6 +53,14 @@ def submit_application(
     )
     with session.begin():
         insert_application(session, application)
+        insert_status_change(
+            session,
+            application,
+            from_status=None,
+            to_status="submitted",
+            changed_at=now,
+            actor="system",
+        )
         evaluation = insert_evaluation(session, application, result, now)
         sequence = evaluation.sequence
     logger.info(
@@ -53,10 +73,46 @@ def submit_application(
     return application, evaluation
 
 
+def change_status(
+    session: Session,
+    application: Application,
+    target: Status,
+    *,
+    actor: Actor,
+    now: datetime,
+    officer_id: str | None = None,
+    note: str | None = None,
+) -> None:
+    """Move a locked application to a new status and add the change to its history.
+
+    The caller has locked the application row and commits afterwards. A change that is not in the
+    transition table raises InvalidTransition before anything is written.
+    """
+    check_transition(application.status, target, actor)
+    insert_status_change(
+        session,
+        application,
+        from_status=application.status,
+        to_status=target,
+        changed_at=now,
+        actor=actor,
+        officer_id=officer_id,
+        note=note,
+    )
+    application.status = target
+
+
 def evaluate_application(
-    session: Session, application_id: UUID, credit_info: CreditInfo | None
+    session: Session,
+    application_id: UUID,
+    credit_info: CreditInfo | None,
+    *,
+    identity_result: IdentityResult | None = None,
 ) -> EvaluationResult:
-    """Append an evaluation using the application date and the current policy."""
+    """Append an evaluation using the application date and the current policy.
+
+    An identity result marks this evaluation as the application's one final check (feature 003).
+    """
     try:
         application = load_application(session, application_id, for_update=True)
         if application is None:
@@ -73,7 +129,7 @@ def evaluate_application(
             purpose=application.purpose,
         )
         result = evaluate(data, application.application_date, credit_info, policy)
-        evaluation = insert_evaluation(session, application, result, get_now())
+        evaluation = insert_evaluation(session, application, result, get_now(), identity_result)
         sequence = evaluation.sequence
         session.commit()
     except Exception:

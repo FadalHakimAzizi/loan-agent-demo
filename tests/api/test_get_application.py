@@ -43,6 +43,9 @@ def test_retrieves_all_evaluations_in_sequence(
     assert list(detail)[:3] == ["id", "status", "latest_evaluation"]
     latest = detail.pop("latest_evaluation")
     evaluations = detail.pop("evaluations")
+    assert [change["to_status"] for change in detail.pop("status_history")] == ["submitted"]
+    assert detail.pop("decision") is None
+    assert detail.pop("disbursement") is None
     assert APPLICATION_BODY["nik"] not in response.text
     assert detail == {
         **{field: value for field, value in APPLICATION_BODY.items() if field != "nik"},

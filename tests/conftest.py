@@ -5,6 +5,7 @@ Unit tests in tests/unit use none of these and need no database. API tests ask f
 tables after every test. The clock is fixed at FIXED_NOW so ages and dates never drift.
 """
 
+import json
 import logging
 import re
 import shutil
@@ -26,7 +27,18 @@ from app.main import app
 from app.settings import get_settings
 
 FIXED_NOW = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
-TABLES = ("rule_results", "evaluations", "applications")
+TABLES = (
+    "disbursements",
+    "decisions",
+    "status_changes",
+    "rule_results",
+    "evaluations",
+    "applications",
+)
+OFFICER_KEYS = {
+    "officer-a": "test-only-key-for-officer-a",
+    "officer-b": "test-only-key-for-officer-b",
+}
 _UNMASKED_IDENTIFIER = re.compile(
     r"(?<!\d)00[0-9]{14}(?!\d)|(?<![\d+])(?:\+62|62|0)[ -]?8(?:[ -]?[0-9]){7,11}(?!\d)"
 )
@@ -79,13 +91,34 @@ def fixed_now() -> datetime:
     return FIXED_NOW
 
 
+def officer_headers(officer_id: str) -> dict[str, str]:
+    return {"X-Officer-Id": officer_id, "X-Officer-Key": OFFICER_KEYS[officer_id]}
+
+
 @pytest.fixture
-def client(db_session: Session) -> Iterator[TestClient]:
+def officers(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Configure the two demo officers of OFFICER_KEYS."""
+    monkeypatch.setenv("OFFICER_KEYS", json.dumps(OFFICER_KEYS))
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def anonymous_client(db_session: Session, officers: None) -> Iterator[TestClient]:
+    """A client without officer headers, like an applicant's."""
     app.dependency_overrides[get_session] = lambda: db_session
     app.dependency_overrides[get_now] = lambda: FIXED_NOW
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(anonymous_client: TestClient) -> TestClient:
+    """A client that acts as officer-a unless a request passes other officer headers."""
+    anonymous_client.headers.update(officer_headers("officer-a"))
+    return anonymous_client
 
 
 @pytest.fixture
