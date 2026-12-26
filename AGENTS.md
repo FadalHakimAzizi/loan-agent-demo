@@ -66,11 +66,12 @@ The specs for all features are written first on one branch and merged, so featur
 
 | Features | Owner (builds) | Agent | Reviewer |
 |---|---|---|---|
-| 001–007 | davaramdani | Codex | FadalHakimAzizi, with Claude Code (review only) |
+| 001, 002 | davaramdani | Codex | FadalHakimAzizi, with Claude Code (review only) |
+| 003, 004, 005, 006, 007 | FadalHakimAzizi | Claude Code | davaramdani, with Codex (review only) |
 
-- Since 2026-11-29, davaramdani owns every remaining feature and builds it with Codex.
-- FadalHakimAzizi reviews each pull request with Claude Code and does not push to feature branches. This keeps the cross-review rule (section 4) and constitution principle IX.
-- Feature 001 is in progress on `feat/001-loan-intake-policy`: Setup and Foundational are done. Its draft pull request holds the hand-off notes and the next command to run.
+- Since 2026-12-26, FadalHakimAzizi owns 003-007 and builds them with Claude Code. davaramdani finishes 001 and 002 with Codex.
+- The reviewer does not push to the owner's feature branches. This keeps the cross-review rule (section 4) and constitution principle IX.
+- Build order for 003-007: 004 first (it needs only 001), then 003 once 002 is on GitHub, then 005, 006, and 007.
 - Change this table only through a pull request that both humans approve.
 
 ## 4. Collaboration rules (two humans, two agents)
