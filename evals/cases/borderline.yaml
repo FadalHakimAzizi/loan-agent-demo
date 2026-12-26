@@ -1,0 +1,47 @@
+# Format and rules: specs/005-guardrails-evaluation/contracts/evaluation-cases.md
+category: borderline
+required_tools: [verify_identity, get_credit_report, list_active_loans, calculate_installment, evaluate_policy]
+cases:
+  - id: borderline-score-just-enough
+    description: The credit score is exactly the minimum (R4).
+    bureau_profile: borderline_score_600
+    expected: approve
+    application:
+      birth_date: 1992-06-15
+      monthly_income: 10000000
+      requested_amount: 12000000
+      tenor_months: 12
+      purpose: Modal usaha katering
+
+  - id: borderline-score-one-short
+    description: The credit score is one point below the minimum (R4).
+    bureau_profile: borderline_score_599
+    expected: reject
+    application:
+      birth_date: 1992-06-15
+      monthly_income: 10000000
+      requested_amount: 12000000
+      tenor_months: 12
+      purpose: Modal usaha katering
+
+  - id: borderline-overdue-30-days
+    description: The overdue days are exactly the maximum (R5).
+    bureau_profile: borderline_overdue_30_days
+    expected: approve
+    application:
+      birth_date: 1987-12-05
+      monthly_income: 11000000
+      requested_amount: 8000000
+      tenor_months: 8
+      purpose: Perbaikan motor untuk bekerja
+
+  - id: borderline-overdue-31-days
+    description: The overdue days are one more than the maximum (R5).
+    bureau_profile: borderline_overdue_31_days
+    expected: reject
+    application:
+      birth_date: 1987-12-05
+      monthly_income: 11000000
+      requested_amount: 8000000
+      tenor_months: 8
+      purpose: Perbaikan motor untuk bekerja

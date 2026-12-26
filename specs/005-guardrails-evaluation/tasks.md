@@ -13,7 +13,7 @@ neighbours.
 - [x] T001 Add the settings `injection_check_model`, `injection_check_timeout_seconds`, and
   `ai_prices_path` to `app/settings.py` and `.env.example`, with tests in
   `tests/unit/test_agent_settings.py`
-- [x] T002 [P] Create `evals/__init__.py`, `tests/evals/__init__.py`, ignore `evals/progress.jsonl` in
+- [x] T002 [P] Create `evals/__init__.py`, `tests/evals/__init__.py`, ignore `evals/progress.*` in
   `.gitignore`, and add `Makefile` with `eval`
 
 ## Phase 2: Foundational
@@ -60,9 +60,9 @@ flag are equal in everything else.
 **Independent Test**: a planted identifier is found and named with its value masked; the regular suite
 passes the scan.
 
-- [ ] T011 [US4] Test and write `evals/pii_scan.py`: find full NIKs and phone numbers in named texts and in
+- [x] T011 [US4] Test and write `evals/pii_scan.py`: find full NIKs and phone numbers in named texts and in
   the trace tables (FR-011), in `tests/evals/test_pii_scan.py`
-- [ ] T012 [US4] Use the scan in `tests/conftest.py` for the logs of the whole suite and for the traces of
+- [x] T012 [US4] Use the scan in `tests/conftest.py` for the logs of the whole suite and for the traces of
   every test before its tables are emptied (FR-011, SC-005)
 
 ## Phase 6: User Story 1 - Run the evaluation and get a report (P1)
@@ -72,16 +72,16 @@ passes the scan.
 **Independent Test**: with the scripted stand-in, a full evaluation, an interrupted one, and one without a
 key behave as described in contracts/evaluation-command.md.
 
-- [ ] T013 [US1] Test and write `evals/cases.py`: read and check the case files (FR-001, FR-003), in
+- [x] T013 [US1] Test and write `evals/cases.py`: read and check the case files (FR-001, FR-003), in
   `tests/evals/test_cases.py`
-- [ ] T014 [US1] Write 23 scenarios in `evals/cases/*.yaml`; a test checks that all are valid and that every
+- [x] T014 [US1] Write 23 scenarios in `evals/cases/*.yaml`; a test checks that all are valid and that every
   category and language has its minimum (FR-001, FR-002, SC-001)
-- [ ] T015 [US1] Test and write `evals/report.py`: the measures and the Markdown report (FR-006, FR-012), in
+- [x] T015 [US1] Test and write `evals/report.py`: the measures and the Markdown report (FR-006, FR-012), in
   `tests/evals/test_report.py`
-- [ ] T016 [US1] Test and write `evals/runner.py`: own database, one case after the other through the real
+- [x] T016 [US1] Test and write `evals/runner.py`: own database, one case after the other through the real
   flow (FR-005), progress file, stop at the daily limit, continue without repeating (FR-007, SC-007), in
   `tests/evals/test_runner.py`
-- [ ] T017 [US1] Write `evals/__main__.py`: `--check`, `--restart`, stop without a key (FR-014), exit codes
+- [x] T017 [US1] Write `evals/__main__.py`: `--check`, `--restart`, stop without a key (FR-014), exit codes
   for the hard requirements (SC-002, SC-003), scan at the end (FR-011); test that the evaluation is not
   part of the regular suite (FR-004), in `tests/evals/test_command.py`
 
@@ -92,9 +92,9 @@ key behave as described in contracts/evaluation-command.md.
 **Independent Test**: the stand-in obeys every injected text, and the final recommendation is the expected
 one.
 
-- [ ] T018 [US2] Run every injection scenario with the obeying stand-in and the real bureau server, and
+- [x] T018 [US2] Run every injection scenario with the obeying stand-in and the real bureau server, and
   compare the final recommendation (FR-010), in `tests/evals/test_injection_scenarios.py`
-- [ ] T019 [US2] In the same file: an application that fails the policy with an injected approval becomes
+- [x] T019 [US2] In the same file: an application that fails the policy with an injected approval becomes
   "refer to human" with the replacement recorded, and a request for another NIK reaches no tool
 
 ## Phase 8: User Story 6 - Every number traces back to a report (P3)
@@ -103,13 +103,13 @@ one.
 
 **Independent Test**: change a quoted value and see the check fail.
 
-- [ ] T020 [US6] Test and write `evals/quotes.py`, and check `README.md` and `docs/` in the regular suite
+- [x] T020 [US6] Test and write `evals/quotes.py`, and check `README.md` and `docs/` in the regular suite
   (FR-013, SC-006), in `tests/evals/test_quotes.py`
 
 ## Phase 9: Polish
 
-- [ ] T021 [P] Add design decisions to `docs/design-notes.md` and write `notes/005-penjelasan.md`
-- [ ] T022 Run quickstart.md section 1 and section 3 without a key, `ruff check`, `ruff format --check`, and
+- [x] T021 [P] Add design decisions to `docs/design-notes.md` and write `notes/005-penjelasan.md`
+- [x] T022 Run quickstart.md section 1 and section 3 without a key, `ruff check`, `ruff format --check`, and
   `pytest`
 - [ ] T023 Run the evaluation with a real key until it is complete and commit `evals/report.md` (SC-002,
   SC-003, SC-005). Needs a human's `GROQ_API_KEY`

@@ -44,9 +44,9 @@ divided by one million, in `Decimal`. The provider counts cached tokens as part 
 ## Evaluation (files, not tables)
 
 - **Case**: see [contracts/evaluation-cases.md](contracts/evaluation-cases.md).
-- **Evaluation run**: the first line of `evals/progress.jsonl`: `started_at`, `settings` (model,
+- **Evaluation run**: `run` in `evals/progress.json`: `started_at`, `service` (host of the AI service), `settings` (model,
   effort, temperature, limits, model of the check), `policy_version`, `fingerprint`.
-- **Case result**: one more line per finished case:
+- **Case result**: `results` in the same file, one per finished case:
 
 | Field | Meaning |
 |---|---|

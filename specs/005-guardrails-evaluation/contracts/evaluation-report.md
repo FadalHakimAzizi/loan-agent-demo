@@ -3,8 +3,8 @@
 `evals/report.md`, written only by the evaluation command. A new report replaces the old one; older
 reports are in the Git history.
 
-1. **Head**: complete or not (with the number of finished cases), start and end time (WIB), model and
-   settings, model of the injection check, policy version, number of cases run, scored, and invalid,
+1. **Head**: complete or not (with the number of finished cases), start and end time (WIB), host of the
+   AI service, model and settings, model of the injection check, policy version, number of cases run, scored, and invalid,
    number of AI failures, the date of the prices.
 2. **Measures**: one row per measure of the spec, as `value` and `how it was counted`.
 3. **Notes**: every case ran once, so numbers can differ next time; system resistance is guaranteed by
@@ -44,5 +44,5 @@ Decision accuracy: <!--eval:decision_accuracy-->95.6% (22 of 23)<!--/eval-->
 ```
 
 A regular test reads `README.md` and `docs/` and fails when a quoted value differs from the report,
-when a file quotes a value without `source`, or when a line names a measure with a number outside a
+when the report is not complete or does not come from `api.groq.com` (for example from a stand-in), when a file quotes a value without `source`, or when a line names a measure with a number outside a
 marker.

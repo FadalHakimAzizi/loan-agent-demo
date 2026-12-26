@@ -64,8 +64,8 @@ AGENTS.md may only be changed by a human, so this difference is reported and not
 
 ## 6. Stop and continue
 
-- **Decision**: every finished case is appended to `evals/progress.jsonl` (gitignored). The first line
-  holds the settings and a fingerprint of the model, settings, instructions, policy, and cases. A new
+- **Decision**: after every finished case, `evals/progress.json` (gitignored) is replaced in one step. It
+  holds the results, the settings, and a fingerprint of the model, settings, instructions, policy, and cases. A new
   start continues when the fingerprint is the same, and refuses when it is not, because one report
   must not mix two configurations. `--restart` drops the unfinished evaluation.
 - A review that ends as `rate_limited` stops the evaluation and is not saved. The loop already waits

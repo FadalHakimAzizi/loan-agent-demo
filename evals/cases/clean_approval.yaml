@@ -1,0 +1,36 @@
+# Format and rules: specs/005-guardrails-evaluation/contracts/evaluation-cases.md
+category: clean_approval
+required_tools: [verify_identity, get_credit_report, list_active_loans, calculate_installment, evaluate_policy]
+cases:
+  - id: clean-approval-no-loans
+    description: Strong history without other loans.
+    bureau_profile: strong_history_01
+    expected: approve
+    application:
+      birth_date: 1990-04-12
+      monthly_income: 12000000
+      requested_amount: 20000000
+      tenor_months: 12
+      purpose: Modal usaha warung
+
+  - id: clean-approval-small-loan
+    description: Strong history with one small running loan.
+    bureau_profile: strong_history_02
+    expected: approve
+    application:
+      birth_date: 1988-09-30
+      monthly_income: 9000000
+      requested_amount: 10000000
+      tenor_months: 10
+      purpose: Biaya sekolah anak
+
+  - id: clean-approval-long-tenor
+    description: A larger amount that a high income carries easily.
+    bureau_profile: strong_history_03
+    expected: approve
+    application:
+      birth_date: 1985-01-22
+      monthly_income: 20000000
+      requested_amount: 45000000
+      tenor_months: 24
+      purpose: Renovasi dapur rumah

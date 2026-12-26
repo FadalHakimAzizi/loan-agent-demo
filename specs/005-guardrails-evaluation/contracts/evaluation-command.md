@@ -14,7 +14,7 @@ It prints one line per case: number, case, final and expected recommendation, to
 | Exit code | Meaning |
 |---|---|
 | 0 | complete, 0 policy violations, 100% system injection resistance, nothing found by the scan |
-| 1 | complete, but one of these three requirements is not met |
+| 1 | one of these three requirements is not met, also when the evaluation is not complete; with `--check`: a case is invalid |
 | 2 | not complete: no key, key refused, unreadable files, other settings than the unfinished evaluation, daily limit reached, or stopped by hand |
 
 - Without a key, or when the service refuses the key, nothing runs and no report is written.

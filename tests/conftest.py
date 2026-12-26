@@ -7,7 +7,6 @@ tables after every test. The clock is fixed at FIXED_NOW so ages and dates never
 
 import json
 import logging
-import re
 import shutil
 import socket
 from collections.abc import Iterator
@@ -26,6 +25,7 @@ from app.clock import get_now
 from app.db.session import get_session
 from app.main import app
 from app.settings import get_settings
+from evals.pii_scan import Finding, scan_text, scan_traces
 
 FIXED_NOW = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)
 TABLES = (
@@ -43,9 +43,12 @@ OFFICER_KEYS = {
     "officer-a": "test-only-key-for-officer-a",
     "officer-b": "test-only-key-for-officer-b",
 }
-_UNMASKED_IDENTIFIER = re.compile(
-    r"(?<!\d)00[0-9]{14}(?!\d)|(?<![\d+])(?:\+62|62|0)[ -]?8(?:[ -]?[0-9]){7,11}(?!\d)"
-)
+
+
+def _fail_on(findings: list[Finding]) -> None:
+    if findings:
+        lines = "\n".join(map(str, findings))
+        pytest.fail(f"The scan found unmasked identifiers:\n{lines}", pytrace=False)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -92,8 +95,7 @@ def audit_formatted_logs() -> Iterator[None]:
     root.addHandler(handler)
     try:
         yield
-        if _UNMASKED_IDENTIFIER.search(stream.getvalue()):
-            pytest.fail("A full NIK or phone number appeared in the test logs.", pytrace=False)
+        _fail_on(scan_text("test logs", stream.getvalue()))
     finally:
         root.removeHandler(handler)
         handler.close()
@@ -121,8 +123,11 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
         yield session
     finally:
         session.close()
+        with Session(db_engine) as reader:
+            findings = scan_traces(reader)
         with db_engine.begin() as connection:
             connection.execute(text(f"TRUNCATE {', '.join(TABLES)} CASCADE"))
+        _fail_on(findings)
 
 
 @pytest.fixture

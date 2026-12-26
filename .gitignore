@@ -16,7 +16,7 @@ PROMPTS.md
 .claude/settings.local.json
 
 # Unfinished evaluation of one person (python -m evals)
-evals/progress.jsonl
+evals/progress.*
 
 # Python
 __pycache__/

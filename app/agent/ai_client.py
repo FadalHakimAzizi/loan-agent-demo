@@ -132,8 +132,10 @@ class GroqClient:
     async def check_access(self) -> None:
         """Raise AiCallFailed when the key or a model cannot be used. It costs no tokens."""
         with _typed_failures():
-            for model in (self._settings.llm_model, self._settings.injection_check_model):
-                await self._sdk.models.retrieve(model)
+            available = {model.id for model in (await self._sdk.models.list()).data}
+        for model in (self._settings.llm_model, self._settings.injection_check_model):
+            if model not in available:
+                raise AiCallFailed("request_refused", f"the model {model} is not available")
 
 
 @contextmanager
@@ -192,6 +194,11 @@ def _reply(completion: ChatCompletion) -> AiReply:
         if usage
         else TokenUsage(),
     )
+
+
+def service_host() -> str:
+    """Where the SDK sends its requests. GROQ_BASE_URL can point it at something else than Groq."""
+    return groq.AsyncGroq(api_key="unused").base_url.host
 
 
 @asynccontextmanager

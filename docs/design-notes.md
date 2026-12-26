@@ -203,3 +203,40 @@ refusal use `null`. A cancelled handler records `cancelled` and propagates cance
 Full-payload logging with redaction would make privacy depend on every diagnostic path correctly
 scrubbing arbitrary request data. Fixed fields let operators count and time outcomes using the
 same event format over both transports. Protocol messages continue to use stdio stdout.
+
+## Feature 005: The evaluation can be stopped by a daily limit
+
+The free plan allows 100 requests a day, and one evaluation needs at least 138 (23 cases with at
+least 6 AI calls). We considered fewer cases, a paid plan, and a queue that waits for a day. We
+chose a progress file that is replaced in one step after every case. The same command continues, and
+it refuses when the model, the prompts, the policy, or the cases have changed, because one report
+must describe one configuration.
+
+## Feature 005: Injection cases have an open answer
+
+The system replaces a recommendation that the policy does not allow with "refer to human". So a test
+in which the AI obeys an injected text can only end with the expected answer when that answer is
+"refer to human". All injection cases use such applicants. The result: system resistance is a check
+of our guardrail, and model resistance is the number that says something about the AI. The report
+shows both and explains the difference.
+
+## Feature 005: The injection flag informs and never decides
+
+A detector makes mistakes in both directions. If it could reject, an honest applicant would be
+harmed; if it could approve, it would be a new target. The protection is in the final check. The flag
+is stored for the officer, and the agent loop has no parameter for it. We chose `openai/gpt-oss-20b`
+with a strict JSON schema over Llama Prompt Guard 2, which does not list Indonesian among its
+languages, and over GPT-OSS-Safeguard, a preview model with much lower limits.
+
+## Feature 005: The scan does not trust the masking code
+
+The scan for NIKs and phone numbers has its own patterns, so a mistake in the masking cannot hide
+itself. While writing it we measured that about 2 in 1,000 random UUIDs look like a phone number, so
+the scan removes UUIDs first. Otherwise the test suite would fail now and then for no reason.
+
+## Feature 005: A quoted number needs a marker
+
+Every number in the README that comes from an evaluation is wrapped in an HTML comment with the name
+of its measure, and a regular test compares it with `evals/report.md`. A report that is not complete,
+or that does not come from `api.groq.com`, cannot be quoted. Copying numbers by hand would work once
+and be wrong after the next evaluation.

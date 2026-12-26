@@ -17,6 +17,7 @@ from app.agent.ai_client import (
     InvalidToolCall,
     TokenUsage,
     open_groq,
+    service_host,
 )
 from app.settings import Settings
 
@@ -241,21 +242,41 @@ def test_an_unreadable_injection_answer_is_no_answer(content: str | None, finish
     assert answer.possible_injection is None
 
 
-def test_the_access_check_asks_for_both_models_without_using_tokens() -> None:
-    model = {"id": "x", "object": "model", "created": 1, "owned_by": "x"}
+def models(*names: str) -> dict:
+    return {
+        "object": "list",
+        "data": [{"id": n, "object": "model", "created": 1, "owned_by": "x"} for n in names],
+    }
+
+
+def test_the_access_check_uses_no_tokens() -> None:
+    available = models("openai/gpt-oss-120b", "openai/gpt-oss-20b", "other")
     _, requests = ask(
-        lambda _request: httpx.Response(200, json=model), lambda client: client.check_access()
+        lambda _request: httpx.Response(200, json=available), lambda client: client.check_access()
     )
-    assert [(request.method, request.url.path) for request in requests] == [
-        ("GET", "/openai/v1/models/openai/gpt-oss-120b"),
-        ("GET", "/openai/v1/models/openai/gpt-oss-20b"),
-    ]
+    assert [(r.method, r.url.path) for r in requests] == [("GET", "/openai/v1/models")]
+
+
+def test_the_access_check_reports_a_model_that_is_gone() -> None:
+    available = models("openai/gpt-oss-120b")
+    with pytest.raises(AiCallFailed, match="gpt-oss-20b is not available"):
+        ask(
+            lambda _request: httpx.Response(200, json=available),
+            lambda client: client.check_access(),
+        )
 
 
 def test_the_access_check_reports_a_refused_key() -> None:
     with pytest.raises(AiCallFailed) as caught:
         ask(lambda _request: httpx.Response(401, json={}), lambda client: client.check_access())
     assert caught.value.code == "request_refused"
+
+
+def test_the_host_of_the_service_is_the_one_in_use(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GROQ_BASE_URL", raising=False)
+    assert service_host() == "api.groq.com"
+    monkeypatch.setenv("GROQ_BASE_URL", "http://127.0.0.1:8099")
+    assert service_host() == "127.0.0.1"
 
 
 def test_a_regular_test_cannot_reach_the_ai_service(ai_service_calls: list[str]) -> None:
