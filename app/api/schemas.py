@@ -3,16 +3,25 @@
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.db.models import Application, Decision, Disbursement, Evaluation, StatusChange
+from app.db.models import (
+    AgentRun,
+    Application,
+    Decision,
+    Disbursement,
+    Evaluation,
+    Recommendation,
+    StatusChange,
+)
 from app.domain.limits import MAX_MONEY, MAX_TENOR_MONTHS
 from app.domain.masking import mask_nik, mask_text
 from app.domain.reasons import RuleValues, format_percent_number, ratio_as_percentage
+from app.domain.recommendation import FAILURE_REASONS
 from app.domain.rules import ApplicationInput
 
 _NIK = re.compile(r"^00[0-9]{14}$")
@@ -263,6 +272,83 @@ def _masked_note(note: str | None) -> str | None:
     return mask_text(note) if note is not None else None
 
 
+class ReasonOut(BaseModel):
+    text: str
+    cites: list[str]
+
+
+class RecommendationOut(BaseModel):
+    decision: str
+    source: str
+    reasons: list[ReasonOut]
+    original_decision: str | None
+    replacement_reason: str | None
+    failure_code: str | None
+    failure_reason: str | None
+    final_check_sequence: int | None
+    created_at: datetime
+
+    @classmethod
+    def from_record(cls, recommendation: Recommendation) -> "RecommendationOut":
+        code = recommendation.failure_code
+        final_check = recommendation.final_check
+        return cls(
+            decision=recommendation.decision,
+            source=recommendation.source,
+            reasons=[ReasonOut(**reason) for reason in recommendation.reasons],
+            original_decision=recommendation.original_decision,
+            replacement_reason=recommendation.replacement_reason,
+            failure_code=code,
+            failure_reason=FAILURE_REASONS[code] if code else None,
+            final_check_sequence=final_check.sequence if final_check else None,
+            created_at=recommendation.created_at,
+        )
+
+
+class TraceStepOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    sequence: int
+    attempt: int
+    kind: str
+    name: str
+    result: str
+    input: dict[str, Any]
+    output: dict[str, Any]
+    reasoning: str | None
+    started_at: datetime
+    duration_ms: int
+    input_tokens: int | None
+    cached_input_tokens: int | None
+    output_tokens: int | None
+
+
+class AgentRunOut(BaseModel):
+    status: str
+    ended_as: str | None
+    model: str
+    started_at: datetime
+    ended_at: datetime | None
+    input_tokens: int
+    cached_input_tokens: int
+    output_tokens: int
+    trace: list[TraceStepOut]
+
+    @classmethod
+    def from_record(cls, run: AgentRun) -> "AgentRunOut":
+        return cls(
+            status=run.status,
+            ended_as=run.ended_as,
+            model=run.model,
+            started_at=run.started_at,
+            ended_at=run.ended_at,
+            input_tokens=run.input_tokens,
+            cached_input_tokens=run.cached_input_tokens,
+            output_tokens=run.output_tokens,
+            trace=[TraceStepOut.model_validate(step) for step in run.steps],
+        )
+
+
 class ApplicationOut(BaseModel):
     id: UUID
     status: str
@@ -277,6 +363,8 @@ class ApplicationOut(BaseModel):
     submitted_at: datetime
     application_date: date
     evaluations: list[EvaluationDetailOut]
+    recommendation: RecommendationOut | None
+    agent_run: AgentRunOut | None
     decision: DecisionOut | None
     disbursement: DisbursementOut | None
     status_history: list[StatusChangeOut]
@@ -286,6 +374,8 @@ class ApplicationOut(BaseModel):
         evaluations = application.evaluations
         decision = application.decision
         disbursement = decision.disbursement if decision else None
+        recommendation = application.recommendation
+        run = application.agent_run
         return cls(
             id=application.id,
             status=application.status,
@@ -302,6 +392,10 @@ class ApplicationOut(BaseModel):
             submitted_at=application.submitted_at,
             application_date=application.application_date,
             evaluations=[EvaluationDetailOut.from_record(evaluation) for evaluation in evaluations],
+            recommendation=(
+                RecommendationOut.from_record(recommendation) if recommendation else None
+            ),
+            agent_run=AgentRunOut.from_record(run) if run else None,
             decision=DecisionOut.from_record(decision) if decision else None,
             disbursement=DisbursementOut.from_record(disbursement) if disbursement else None,
             status_history=[

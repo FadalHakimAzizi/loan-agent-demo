@@ -17,8 +17,15 @@ class MaskingFormatter(logging.Formatter):
         return mask_text(text)
 
 
+# Libraries that carry applicant data in their requests. Their debug output would hold the name,
+# which the masking of identifiers cannot recognize.
+_QUIET_LIBRARIES = ("groq", "httpx", "httpx2", "httpcore", "httpcore2", "mcp")
+
+
 def configure_logging(level: str) -> None:
     """Keep current handlers and mask the final text they write, including tracebacks."""
+    for library in _QUIET_LIBRARIES:
+        logging.getLogger(library).setLevel(logging.WARNING)
     logging.basicConfig(level=level, format="%(levelname)s %(name)s %(message)s")
     root = logging.getLogger()
     root.setLevel(level)

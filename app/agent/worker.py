@@ -1,0 +1,157 @@
+"""Review waiting applications in background threads, one thread per allowed run.
+
+Each run has its own event loop in its own thread, so its database calls never block the web server.
+"""
+
+import asyncio
+import logging
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import AbstractAsyncContextManager, contextmanager
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.agent.ai_client import AiClient, open_groq
+from app.agent.bureau import Bureau, open_bureau
+from app.agent.loop import Failed, Submitted, run_attempt
+from app.agent.prompts import first_messages
+from app.agent.runs import ClaimedRun, claim_next_run, end_lost_runs, finish_run
+from app.agent.tools import Toolbox
+from app.agent.trace import Trace
+from app.clock import get_now
+from app.db.session import get_session_factory
+from app.domain.masking import Redactor
+from app.settings import Settings, get_settings
+
+logger = logging.getLogger(__name__)
+
+POLL_SECONDS = 1.0
+MAX_ATTEMPTS = 2
+
+
+def _always() -> bool:
+    return True
+
+
+@dataclass(frozen=True)
+class AgentServices:
+    """What a run needs from outside. Tests replace the AI service and the bureau."""
+
+    sessions: sessionmaker[Session]
+    settings: Settings
+    # None when no AI service key is configured.
+    open_ai: Callable[[Settings], AbstractAsyncContextManager[AiClient]] | None
+    open_bureau: Callable[[Settings], AbstractAsyncContextManager[Bureau]] = open_bureau
+    # Feature 007 answers False when the daily AI budget is used up.
+    usage_allows_run: Callable[[], bool] = _always
+
+
+def services_from_settings() -> AgentServices:
+    settings = get_settings()
+    return AgentServices(
+        sessions=get_session_factory(),
+        settings=settings,
+        open_ai=open_groq if settings.groq_api_key else None,
+    )
+
+
+def review_next_application(services: AgentServices) -> bool:
+    """Review the application that has waited longest. Returns False when no run could start."""
+    settings = services.settings
+    end_lost_runs(services.sessions, now=get_now(), time_limit=settings.agent_time_limit_seconds)
+    claimed = claim_next_run(
+        services.sessions,
+        now=get_now(),
+        model=settings.llm_model,
+        max_runs=settings.agent_max_runs,
+        usage_allows_run=services.usage_allows_run,
+    )
+    if claimed is None:
+        return False
+    try:
+        outcome = asyncio.run(_review(services, claimed))
+    except Exception:
+        logger.exception("Agent run %s failed unexpectedly", claimed.run_id)
+        outcome = Failed("internal_error")
+    finish_run(services.sessions, claimed.run_id, outcome, get_now())
+    logger.info("Agent run %s ended", claimed.run_id)
+    return True
+
+
+async def _review(services: AgentServices, claimed: ClaimedRun) -> Submitted | Failed:
+    """Up to two attempts; only a temporary problem gets the second one (FR-018)."""
+    if services.open_ai is None:
+        return Failed("ai_not_configured")
+    redactor = Redactor(claimed.application.full_name)
+    trace = Trace(services.sessions, claimed.run_id, redactor)
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        trace.attempt = attempt
+        outcome = await _attempt(services, claimed, redactor, trace)
+        if isinstance(outcome, Submitted) or not outcome.temporary:
+            break
+    return outcome
+
+
+async def _attempt(
+    services: AgentServices, claimed: ClaimedRun, redactor: Redactor, trace: Trace
+) -> Submitted | Failed:
+    settings = services.settings
+    limit = settings.agent_time_limit_seconds
+    deadline = asyncio.get_running_loop().time() + limit
+    outcome: Submitted | Failed = Failed("time_limit", temporary=True)
+    timer = asyncio.timeout(limit)
+    try:
+        async with (
+            timer,
+            services.open_ai(settings) as ai,
+            services.open_bureau(settings) as bureau,
+        ):
+            outcome = await run_attempt(
+                ai,
+                Toolbox(claimed.application, claimed.application_date, bureau),
+                first_messages(claimed.application, claimed.application_date, redactor),
+                trace.add,
+                model=settings.llm_model,
+                step_limit=settings.agent_step_limit,
+                deadline=deadline,
+            )
+    except TimeoutError:
+        if not timer.expired():
+            raise
+    return outcome
+
+
+def _work(services: AgentServices, stopping: threading.Event) -> None:
+    while not stopping.is_set():
+        try:
+            reviewed = review_next_application(services)
+        except Exception:  # For example the database is away: keep the worker alive.
+            logger.exception("An agent worker could not process an application")
+            reviewed = False
+        if not reviewed:
+            stopping.wait(POLL_SECONDS)
+
+
+@contextmanager
+def agent_workers() -> Iterator[None]:
+    """Run the workers while the web application runs.
+
+    A run that is still going on when the process stops is ended later by end_lost_runs().
+    """
+    services = services_from_settings()
+    stopping = threading.Event()
+    threads = [
+        threading.Thread(
+            target=_work, args=(services, stopping), name=f"agent-worker-{number}", daemon=True
+        )
+        for number in range(1, services.settings.agent_max_runs + 1)
+    ]
+    if threads and services.open_ai is None:
+        logger.warning("GROQ_API_KEY is not set: every application will be referred to a human")
+    for thread in threads:
+        thread.start()
+    try:
+        yield
+    finally:
+        stopping.set()

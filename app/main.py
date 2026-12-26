@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.agent.worker import agent_workers
 from app.api.applications import router as applications_router
 from app.api.errors import (
     error_item,
@@ -79,7 +80,8 @@ async def action_refused_handler(_request: Request, exc: ActionRefused) -> JSONR
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging(get_settings().log_level)
-    yield
+    with agent_workers():
+        yield
 
 
 def create_app() -> FastAPI:
