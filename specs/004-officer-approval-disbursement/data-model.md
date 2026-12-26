@@ -66,9 +66,9 @@ Foreign key: `(application_id, decision, approved_by)` to
 
 | From | Action | To | Actor |
 |---|---|---|---|
-| submitted | start review | in_review | system |
-| submitted | refer | pending_approval | system |
-| in_review | finish review | pending_approval | system |
+| submitted | start review | in_review | system or agent |
+| submitted | refer | pending_approval | system or agent |
+| in_review | finish review | pending_approval | system or agent |
 | pending_approval | approve | approved | officer |
 | pending_approval | reject | rejected | officer |
 | approved | disburse | disbursed | officer |

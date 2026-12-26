@@ -89,6 +89,7 @@ app/
 ├── officer_actions.py      # new: decide_application(), disburse_application()
 ├── api/
 │   ├── applications.py     # GET needs an officer
+│   ├── dependencies.py     # new: the application identifier, same 404 for unknown and malformed
 │   ├── officers.py         # new: current_officer dependency
 │   ├── officer_actions.py  # new: the two POST routes
 │   └── schemas.py          # + decision, disbursement, and history models
