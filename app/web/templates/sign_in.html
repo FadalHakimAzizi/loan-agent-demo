@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Masuk petugas{% endblock %}
+{% block content %}
+<h1>Masuk ke konsol petugas</h1>
+<form class="card short" method="post" action="/konsol/masuk">
+  {% if error %}
+  <div class="message error" role="alert">{{ error }}</div>
+  {% endif %}
+  <div class="field">
+    <label for="officer">Identitas petugas</label>
+    <input id="officer" name="officer" autocomplete="username" autofocus>
+  </div>
+  <div class="field">
+    <label for="key">Kunci</label>
+    <input id="key" name="key" type="password" autocomplete="current-password">
+  </div>
+  <button class="primary">Masuk</button>
+</form>
+{% endblock %}

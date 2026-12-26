@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Demo Lending</title>
+  <link rel="icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/static/app.css">
+  {# 4xx answers hold a page with a message, so they are shown. 5xx answers go to console.js. #}
+  <meta name="htmx-config" content='{
+    "allowEval": false, "allowScriptTags": false, "includeIndicatorStyles": false,
+    "historyCacheSize": 0, "timeout": 10000,
+    "responseHandling": [
+      {"code": "204", "swap": false},
+      {"code": "5..", "swap": false, "error": true},
+      {"code": "...", "swap": true}
+    ]}'>
+  <script src="/static/htmx-2.0.11.min.js" defer></script>
+  <script src="/static/console.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#isi">Lewati ke isi</a>
+  <header class="top">
+    <a class="brand" href="{% block home %}/ajukan{% endblock %}">Demo Lending</a>
+    {% block navigation %}
+    <nav aria-label="Utama">
+      <a href="/ajukan">Ajukan pinjaman</a>
+      <a href="/konsol">Konsol petugas</a>
+    </nav>
+    {% endblock %}
+  </header>
+  <div id="gangguan" class="message error" role="alert" hidden></div>
+  <main id="isi" class="{% block width %}narrow{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+  <footer>Proyek demo dengan data sintetis. Bukan layanan pinjaman sungguhan.</footer>
+</body>
+</html>

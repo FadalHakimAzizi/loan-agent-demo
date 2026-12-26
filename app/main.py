@@ -1,4 +1,4 @@
-"""The FastAPI application and its public error responses."""
+"""The FastAPI application: the JSON API with its error responses, and the web pages."""
 
 import logging
 from collections.abc import AsyncIterator, Sequence
@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.agent.worker import agent_workers
 from app.api.applications import router as applications_router
@@ -26,6 +27,9 @@ from app.domain.status import InvalidTransition
 from app.logging_setup import configure_logging
 from app.officer_actions import ActionRefused, DifferentOfficerRequired, NoteRequired
 from app.settings import get_settings
+from app.web.applicant import router as applicant_pages
+from app.web.console import router as console_pages
+from app.web.pages import STATIC_FOLDER
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +98,9 @@ def create_app() -> FastAPI:
     application.add_exception_handler(ActionRefused, action_refused_handler)
     application.include_router(applications_router)
     application.include_router(officer_actions_router)
+    application.include_router(applicant_pages)
+    application.include_router(console_pages)
+    application.mount("/static", StaticFiles(directory=STATIC_FOLDER), name="static")
     return application
 
 

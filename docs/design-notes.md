@@ -240,3 +240,39 @@ Every number in the README that comes from an evaluation is wrapped in an HTML c
 of its measure, and a regular test compares it with `evals/report.md`. A report that is not complete,
 or that does not come from `api.groq.com`, cannot be quoted. Copying numbers by hand would work once
 and be wrong after the next evaluation.
+
+## Feature 006: The console calls Python functions, not our own HTTP API
+
+The pages live in the same app and call the same functions as the JSON endpoints. Calling our own API
+over HTTP would add a network step, a second error format, and the officer's key on every request.
+The console still cannot be looser than the API, because the rules are in the functions. For reading,
+it uses the output model of the API (`ApplicationOut`), which masks every identifier, so a template
+never receives a full NIK.
+
+## Feature 006: Full pages, and HTMX takes the part it needs
+
+Every route renders a whole page. An action or a refresh asks for the same page and HTMX swaps only
+`#detail`. We considered separate partial templates, which send less data but double the templates and
+the code paths. The largest detail page in our demo data was 32 KB, so we chose one path. It also
+works without JavaScript.
+
+## Feature 006: One idempotency key per opened page
+
+The key is a hidden field that the server creates when the page of an approved loan opens. A double
+click, a time-out, and a refused press all send the same key again. A key made at the moment of the
+click would be new each time and protect nothing. After a lost connection the page does not claim
+success or failure: it says that the result is unknown and that pressing again is safe.
+
+## Feature 006: A signed cookie instead of a session table
+
+The cookie holds the officer's identity, a form token, and a tag computed from the officer's key, but
+never the key, because a signed cookie can be read by anyone who has it. A changed key ends the
+session. The limit of this choice: signing out deletes the cookie in the browser, but a copied cookie
+stays valid until the officer's key or the session secret changes. A real lender would keep sessions
+on the server.
+
+## Feature 006: Two walls against markup in applicant text
+
+Jinja2 escapes every value. In addition, the pages send a Content-Security-Policy without any inline
+script or style. If a template ever skipped the escaping, the browser would still not run the script.
+The price is that HTMX runs without its features that need `eval`.

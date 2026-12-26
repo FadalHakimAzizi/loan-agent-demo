@@ -5,12 +5,17 @@ Tests change a value with monkeypatch.setenv(...) and then call get_settings.cac
 """
 
 import re
+import secrets
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _random_secret() -> SecretStr:
+    return SecretStr(secrets.token_urlsafe(32))
 
 
 class Settings(BaseSettings):
@@ -28,6 +33,11 @@ class Settings(BaseSettings):
     # Demo officers and their own keys, as JSON: {"officer-a": "...", "officer-b": "..."}.
     # Without any officer, every officer request is refused.
     officer_keys: dict[str, SecretStr] = {}
+    # Signs the console's session cookie (spec 006). Without one, every start makes a new secret and
+    # signs everybody out. Several instances of the app need the same one.
+    session_secret: Annotated[SecretStr, Field(min_length=32)] = Field(
+        default_factory=_random_secret
+    )
 
     # AI service (AGENTS.md section 6). Without a key, every application is referred to a human.
     groq_api_key: SecretStr | None = None
@@ -54,6 +64,11 @@ class Settings(BaseSettings):
     @classmethod
     def treat_an_empty_value_as_not_set(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("session_secret", mode="before")
+    @classmethod
+    def make_a_secret_for_an_empty_value(cls, value: object) -> object:
+        return _random_secret() if value == "" else value
 
     @field_validator("officer_keys")
     @classmethod
