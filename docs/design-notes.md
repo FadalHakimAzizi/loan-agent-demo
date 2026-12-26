@@ -117,3 +117,40 @@ a SQLAlchemy session otherwise keeps the values it read before it waited.
 No headers, an unknown officer, and another officer's key all give the same 401, before the body or the
 application is looked at. The caller cannot find out which officers or applications exist. Two officers
 with the same key are refused at start-up, because one person could then approve and pay the same loan.
+
+## 2026-12-26: Use PostgreSQL as the queue of agent runs
+
+A submitted application without a run is waiting; there is no second list. Workers claim the oldest one
+under an advisory lock, which also keeps the limit of two runs for all processes. A Redis list would be a
+second write after the commit, and a crash between the two would lose the run. Redis is a better fit for
+the counters of feature 007.
+
+## 2026-12-26: Give the AI tools without input
+
+No tool has a parameter. The system adds the NIK, name, and amounts of the application under review, so a
+manipulated model has nothing to choose. The MCP adapter drops the bureau's input schema when it converts
+a tool for Groq. The cost is that the agent cannot answer "what if" questions, which nobody asked for.
+
+## 2026-12-26: Handle every AI failure in our own loop
+
+The SDK's automatic retries are off, because a hidden retry would be missing from the trace. The loop waits
+for `retry-after` inside the attempt: on a free plan a rate limit is a normal event, not a failure. Other
+temporary failures end the attempt, and the run has one more.
+
+## 2026-12-26: Return failures from the loop instead of raising them
+
+The MCP client runs a task group, which wraps an exception that passes through it. The loop therefore
+returns `Submitted` or `Failed`. The time limit does cancel through the client, and the client must see that
+cancellation when it closes; closing it as if nothing had happened never returned in our tests.
+
+## 2026-12-26: Refuse amounts and percentages in the AI's reasons
+
+The reasons may only cite rules. The officer sees the numbers of the stored final check next to them, so a
+wrong number written by the model can never appear. The check is a pattern, not a language model; it may
+refuse a harmless sentence, and the model then simply writes it again.
+
+## 2026-12-26: Commit every trace step at once
+
+Each step is its own small transaction, and the outcome is one transaction with the final check, the
+recommendation, and the status. After a crash, the trace shows how far the run came, and the application is
+never left with half an outcome.
