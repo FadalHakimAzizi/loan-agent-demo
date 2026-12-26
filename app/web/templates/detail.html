@@ -1,0 +1,238 @@
+{% extends "console_base.html" %}
+{% block title %}Pengajuan {{ show.short_id(application.id) }}{% endblock %}
+{% set address = "/konsol/pengajuan/" ~ application.id %}
+{% set reviewing = application.status in ("submitted", "in_review") %}
+
+{% macro evaluation_table(evaluation) %}
+<dl class="facts inline">
+  <div><dt>Cicilan per bulan</dt><dd>{{ show.rupiah(evaluation.installment) }}</dd></div>
+  <div><dt>Rasio cicilan terhadap penghasilan</dt>
+    <dd>{{ evaluation.debt_service_ratio_percent.replace(".", ",") ~ "%" if evaluation.debt_service_ratio_percent else show.NOTHING }}</dd></div>
+  <div><dt>Versi kebijakan</dt><dd class="code">{{ evaluation.policy_version }}</dd></div>
+</dl>
+<table class="rules">
+  <thead>
+    <tr><th scope="col">Aturan</th><th scope="col">Hasil</th><th scope="col">Nilai</th>
+      <th scope="col">Batas</th><th scope="col">Alasan</th></tr>
+  </thead>
+  <tbody>
+    {% for rule in evaluation.rules %}
+    <tr>
+      <th scope="row"><span class="code">{{ rule.rule }}</span> {{ show.RULE[rule.rule] }}</th>
+      <td><span class="chip {{ rule.result }}">{{ show.RULE_RESULT[rule.result] }}</span></td>
+      <td>{{ show.rule_value(rule.rule, rule.compared) }}</td>
+      <td>{{ show.rule_limit(rule.rule, rule.threshold) }}</td>
+      <td>{{ rule.reason }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro step_data(step, part, label) %}
+{% set value = step[part] %}
+{% if value %}
+{% set line, shortened = show.excerpt(value) %}
+<p class="excerpt"><strong>{{ label }}</strong> <code>{{ line }}</code></p>
+{% if shortened %}
+<details id="langkah-{{ step.sequence }}-{{ part }}">
+  <summary id="buka-{{ step.sequence }}-{{ part }}">Lihat {{ label | lower }} lengkap</summary>
+  <pre>{{ show.as_text(value) }}</pre>
+</details>
+{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+{# Every form in here inherits the target. While a review runs, this part refreshes itself (FR-004). #}
+<div id="detail" hx-target="#detail" hx-select="#detail" hx-swap="outerHTML"
+  {% if reviewing %}hx-get="{{ address }}" hx-trigger="every 5s"{% endif %}>
+<p class="back"><a href="/konsol">Kembali ke daftar</a></p>
+<div class="heading">
+  <h1>Pengajuan <span class="code">{{ show.short_id(application.id) }}</span></h1>
+  <span class="chip {{ application.status }}">{{ show.STATUS[application.status] }}</span>
+</div>
+{% if message %}
+<div class="message {{ message.kind }}" role="{{ 'alert' if message.kind == 'error' else 'status' }}"
+  tabindex="-1" autofocus>{{ message.text }}</div>
+{% endif %}
+
+<div class="columns">
+<div class="main-column">
+
+<section class="card" aria-labelledby="rekomendasi">
+  <h2 id="rekomendasi">Rekomendasi</h2>
+  {% set result = application.recommendation %}
+  {% if result %}
+  <p class="verdict"><strong class="{{ result.decision }}">{{ show.RECOMMENDATION[result.decision] }}</strong>
+    <span class="hint">{{ show.SOURCE[result.source] }}, {{ show.wib_time(result.created_at) }}</span></p>
+  {% if result.failure_reason %}
+  <p>{{ result.failure_reason }}</p>
+  {% endif %}
+  {% if result.replacement_reason %}
+  <p>{{ result.replacement_reason }}</p>
+  <h3>Rekomendasi asli AI: {{ show.RECOMMENDATION[result.original_decision] }}</h3>
+  {% endif %}
+  {% if result.reasons %}
+  <ul class="reasons">
+    {% for reason in result.reasons %}
+    <li>{{ reason.text }}
+      {% for source in reason.cites %}<span class="cite">{{ source }}</span>{% endfor %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% elif application.status == "submitted" %}
+  <p>Menunggu giliran ditinjau. Halaman ini memperbarui diri sendiri.</p>
+  {% elif reviewing %}
+  <p>AI sedang meninjau pengajuan ini. Halaman ini memperbarui diri sendiri.</p>
+  {% else %}
+  <p>Tidak ada rekomendasi untuk pengajuan ini.</p>
+  {% endif %}
+  <dl class="facts inline">
+    <div><dt>Identitas</dt><dd>{{ show.IDENTITY[identity] if identity else show.NOTHING }}</dd></div>
+    <div><dt>Perintah untuk AI dalam tujuan</dt>
+      <dd {% if application.injection_check and application.injection_check.result == "possible_injection" %}class="flag"{% endif %}>
+        {{- show.INJECTION[application.injection_check.result if application.injection_check else "not_checked"] -}}
+      </dd></div>
+  </dl>
+</section>
+
+<section class="card" aria-labelledby="kebijakan">
+  <h2 id="kebijakan">Pemeriksaan kebijakan</h2>
+  {% for evaluation in application.evaluations | reverse %}
+  {% set title = "Pemeriksaan " ~ evaluation.sequence ~ ", " ~ show.wib_time(evaluation.evaluated_at) %}
+  {% if loop.first %}
+  <h3>{{ title }}: <span class="chip {{ evaluation.outcome }}">{{ show.OUTCOME[evaluation.outcome] }}</span></h3>
+  {{ evaluation_table(evaluation) }}
+  {% else %}
+  <details id="pemeriksaan-{{ evaluation.sequence }}">
+    <summary id="buka-pemeriksaan-{{ evaluation.sequence }}">{{ title }}: {{ show.OUTCOME[evaluation.outcome] }}</summary>
+    {{ evaluation_table(evaluation) }}
+  </details>
+  {% endif %}
+  {% endfor %}
+</section>
+
+<section class="card" aria-labelledby="jejak">
+  <h2 id="jejak">Jejak peninjauan AI</h2>
+  {% set run = application.agent_run %}
+  {% if run and run.trace %}
+  <p class="hint">Model {{ run.model }}. Token masuk {{ show.number(run.input_tokens) }}
+    (dari cache {{ show.number(run.cached_input_tokens) }}), token keluar {{ show.number(run.output_tokens) }}.</p>
+  {% for attempt, steps in attempts %}
+  <h3>Percobaan {{ attempt }}</h3>
+  <ol class="trace">
+    {% for step in steps %}
+    <li value="{{ step.sequence }}">
+      <p class="step"><strong>{{ show.STEP[step.kind] }}</strong> <span class="code">{{ step.name }}</span>
+        <span class="cite">{{ step.result }}</span>
+        <span class="hint">{{ show.duration(step.duration_ms) }}
+          {%- if step.input_tokens is not none %}, token masuk {{ show.number(step.input_tokens) }}, keluar {{ show.number(step.output_tokens) }}{% endif %}</span></p>
+      {{ step_data(step, "input", "Masukan") }}
+      {{ step_data(step, "output", "Hasil") }}
+      {% if step.reasoning %}
+      <details id="langkah-{{ step.sequence }}-pemikiran">
+        <summary id="buka-{{ step.sequence }}-pemikiran">Catatan pemikiran AI</summary>
+        <pre>{{ step.reasoning }}</pre>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% endfor %}
+  {% elif reviewing %}
+  <p>Belum ada langkah yang tercatat.</p>
+  {% else %}
+  <p>Tidak ada peninjauan AI untuk pengajuan ini.</p>
+  {% endif %}
+</section>
+</div>
+
+<div class="side-column">
+{% if "approve" in actions %}
+<section class="card action" aria-labelledby="keputusan">
+  <h2 id="keputusan">Keputusan Anda</h2>
+  {% if needs_note %}
+  <p class="message warning">Pemeriksaan akhir tidak lolos. Menyetujui berarti membuat pengecualian
+    kebijakan, dan catatan wajib diisi.</p>
+  {% endif %}
+  <form method="post" action="{{ address }}/keputusan" hx-post="{{ address }}/keputusan"
+    hx-disabled-elt="find fieldset" hx-sync="this:drop"
+    data-problem="Koneksi bermasalah, jadi belum pasti keputusan Anda tersimpan. Muat ulang halaman ini untuk melihat status sekarang.">
+    <fieldset>
+      <input type="hidden" name="token" value="{{ console.token }}">
+      <div class="field">
+        <label for="note">Catatan {{ "(wajib untuk menyetujui)" if needs_note else "(opsional)" }}</label>
+        <textarea id="note" name="note" rows="3" maxlength="500"></textarea>
+      </div>
+      <div class="buttons">
+        <button class="primary" name="decision" value="approve">Setujui</button>
+        <button class="danger" name="decision" value="reject">Tolak</button>
+      </div>
+    </fieldset>
+  </form>
+</section>
+{% elif "disburse" in actions %}
+<section class="card action" aria-labelledby="pencairan">
+  <h2 id="pencairan">Pencairan</h2>
+  {% if application.decision.officer_id == console.officer %}
+  <p>Anda yang menyetujui pinjaman ini, jadi petugas lain yang harus mencairkannya.</p>
+  {% else %}
+  <form method="post" action="{{ address }}/pencairan" hx-post="{{ address }}/pencairan"
+    hx-disabled-elt="find button" hx-sync="this:drop"
+    data-problem="Koneksi bermasalah, jadi belum pasti pinjaman sudah dicairkan. Tekan Cairkan lagi; pinjaman tidak akan dicairkan dua kali.">
+    <input type="hidden" name="token" value="{{ console.token }}">
+    <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+    <p>Disetujui oleh {{ application.decision.officer_id }}.</p>
+    <button class="primary">Cairkan {{ show.rupiah(application.requested_amount) }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if application.decision %}
+<section class="card" aria-labelledby="tersimpan">
+  <h2 id="tersimpan">Keputusan dan pencairan</h2>
+  {% set decision = application.decision %}
+  <dl class="facts">
+    <div><dt>Keputusan</dt><dd>{{ show.STATUS[decision.decision] }} oleh {{ decision.officer_id }}, {{ show.wib_time(decision.decided_at) }}</dd></div>
+    {% if decision.policy_exception %}<div><dt>Pengecualian kebijakan</dt><dd class="flag">Ya</dd></div>{% endif %}
+    {% if decision.note %}<div><dt>Catatan</dt><dd class="free">{{ decision.note }}</dd></div>{% endif %}
+    {% if application.disbursement %}
+    {% set payout = application.disbursement %}
+    <div><dt>Pencairan</dt><dd>{{ show.rupiah(payout.amount) }} oleh {{ payout.officer_id }}, {{ show.wib_time(payout.disbursed_at) }}</dd></div>
+    <div><dt>Referensi pencairan</dt><dd class="reference">{{ payout.reference }}</dd></div>
+    {% endif %}
+  </dl>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="pemohon">
+  <h2 id="pemohon">Data pemohon</h2>
+  <dl class="facts">
+    <div><dt>Nama</dt><dd class="free">{{ application.full_name }}</dd></div>
+    <div><dt>NIK</dt><dd class="code">{{ application.nik_masked }}</dd></div>
+    <div><dt>Tanggal lahir</dt><dd>{{ show.day(application.birth_date) }}</dd></div>
+    <div><dt>Penghasilan bulanan</dt><dd>{{ show.rupiah(application.monthly_income) }}</dd></div>
+    <div><dt>Jumlah pinjaman</dt><dd>{{ show.rupiah(application.requested_amount) }}</dd></div>
+    <div><dt>Tenor</dt><dd>{{ application.tenor_months }} bulan</dd></div>
+    <div><dt>Tujuan</dt><dd class="free">{{ application.purpose }}</dd></div>
+    <div><dt>Diajukan</dt><dd>{{ show.wib_time(application.submitted_at) }}</dd></div>
+    <div><dt>Referensi</dt><dd class="reference">{{ application.id }}</dd></div>
+  </dl>
+</section>
+
+<section class="card" aria-labelledby="riwayat">
+  <h2 id="riwayat">Riwayat status</h2>
+  <ol class="history">
+    {% for change in application.status_history %}
+    <li><strong>{{ show.STATUS[change.to_status] }}</strong>
+      <span class="hint">{{ show.wib_time(change.changed_at) }}, {{ change.officer_id or show.ACTOR[change.actor] }}</span>
+      {% if change.note %}<span class="free">{{ change.note }}</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</section>
+</div>
+</div>
+</div>
+{% endblock %}

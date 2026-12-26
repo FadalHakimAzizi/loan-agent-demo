@@ -19,6 +19,7 @@ none, submission time. Sorted by submission time, newest first, then by `id`. 20
 
 `ApplicationOut` of the JSON API (all identifiers masked), plus:
 
+- the identity result of the final check, because it explains a policy exception;
 - the actions that the current status allows, from `OFFICER_ACTIONS` (feature 004);
 - whether approving would be a policy exception, from the same function that feature 004 uses;
 - one new idempotency key when the application is approved and the officer is not the approver.

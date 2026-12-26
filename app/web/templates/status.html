@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Status pengajuan{% endblock %}
+{% block content %}
+{% set title, text = show.APPLICANT_STATUS[status] %}
+<h1>Status pengajuan</h1>
+<div class="card">
+  <p><span class="chip {{ status }}">{{ title }}</span></p>
+  <p>{{ text }}</p>
+  <dl class="facts">
+    <div><dt>Referensi</dt><dd class="reference">{{ reference }}</dd></div>
+    <div><dt>Diajukan</dt><dd>{{ show.wib_time(submitted_at) }}</dd></div>
+    <div><dt>Jumlah pinjaman</dt><dd>{{ show.rupiah(amount) }}</dd></div>
+    <div><dt>Tenor</dt><dd>{{ tenor }} bulan</dd></div>
+  </dl>
+  <p><a href="/status/{{ reference }}">Muat ulang status</a></p>
+</div>
+{% endblock %}

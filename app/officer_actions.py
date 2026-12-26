@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.applications import ApplicationNotFound, change_status
-from app.db.models import Application, Decision, Disbursement, Evaluation
+from app.db.models import Application, Decision, Disbursement
 from app.db.repository import load_application, load_final_check
 from app.domain.status import Status, check_transition
 
@@ -71,9 +71,7 @@ def decide_application(
     with _rollback_on_error(session):
         application = _lock(session, application_id)
         check_transition(application.status, target, "officer")
-        policy_exception = action == "approve" and not _passed(
-            load_final_check(session, application_id)
-        )
+        policy_exception = action == "approve" and approval_needs_a_note(session, application_id)
         if policy_exception and note is None:
             raise NoteRequired
         decision = Decision(
@@ -144,11 +142,13 @@ def disburse_application(
     return disbursement, True
 
 
-def _passed(final_check: Evaluation | None) -> bool:
+def approval_needs_a_note(session: Session, application_id: UUID) -> bool:
+    """Approving is a policy exception unless a final check exists and passed completely."""
+    final_check = load_final_check(session, application_id)
     return (
-        final_check is not None
-        and final_check.identity_result == "match"
-        and final_check.outcome == "passed"
+        final_check is None
+        or final_check.identity_result != "match"
+        or final_check.outcome != "passed"
     )
 
 

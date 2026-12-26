@@ -1,0 +1,57 @@
+{% extends "console_base.html" %}
+{% block title %}Daftar pengajuan{% endblock %}
+
+{% macro address(page) %}/konsol?{% if chosen %}status={{ chosen }}&amp;{% endif %}halaman={{ page }}{% endmacro %}
+
+{% block content %}
+<h1>Daftar pengajuan</h1>
+<nav class="filters" aria-label="Saring menurut status">
+  <a href="/konsol" {% if not chosen %}aria-current="true"{% endif %}>Semua
+    <span class="count">{{ show.number(counts.values() | sum) }}</span></a>
+  {% for status in show.STATUSES %}
+  <a href="/konsol?status={{ status }}" {% if status == chosen %}aria-current="true"{% endif %}>
+    {{- show.STATUS[status] }}
+    <span class="count">{{ show.number(counts.get(status, 0)) }}</span></a>
+  {% endfor %}
+</nav>
+
+{% if rows %}
+<table class="card list">
+  <thead>
+    <tr>
+      <th scope="col">Pengajuan</th>
+      <th scope="col">Nama</th>
+      <th scope="col" class="amount">Jumlah</th>
+      <th scope="col" class="amount">Tenor</th>
+      <th scope="col">Status</th>
+      <th scope="col">Rekomendasi</th>
+      <th scope="col">Diajukan</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td><a class="code" href="/konsol/pengajuan/{{ row.id }}">{{ show.short_id(row.id) }}</a></td>
+      <td class="name">{{ row.name }}</td>
+      <td class="amount">{{ show.rupiah(row.amount) }}</td>
+      <td class="amount">{{ row.tenor }} bulan</td>
+      <td><span class="chip {{ row.status }}">{{ show.STATUS[row.status] }}</span></td>
+      <td>{{ show.RECOMMENDATION[row.recommendation] if row.recommendation else show.NOTHING }}</td>
+      <td class="time">{{ show.wib_time(row.submitted_at) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if pages > 1 %}
+<nav class="pages" aria-label="Halaman">
+  {% if page > 1 %}<a href="{{ address(page - 1) }}">Lebih baru</a>{% endif %}
+  <span>Halaman {{ page }} dari {{ pages }}</span>
+  {% if page < pages %}<a href="{{ address(page + 1) }}">Lebih lama</a>{% endif %}
+</nav>
+{% endif %}
+{% elif chosen %}
+<p class="card empty">Tidak ada pengajuan dengan status “{{ show.STATUS[chosen] }}”.</p>
+{% else %}
+<p class="card empty">Belum ada pengajuan. <a href="/ajukan">Buat pengajuan contoh</a></p>
+{% endif %}
+{% endblock %}

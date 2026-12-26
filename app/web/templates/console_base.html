@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block home %}/konsol{% endblock %}
+{% block width %}wide{% endblock %}
+{% block navigation %}
+<nav aria-label="Utama"><a href="/konsol">Daftar pengajuan</a></nav>
+<form class="who" method="post" action="/konsol/keluar">
+  <input type="hidden" name="token" value="{{ console.token }}">
+  <span>Masuk sebagai <strong>{{ console.officer }}</strong></span>
+  <button class="quiet">Keluar</button>
+</form>
+{% endblock %}

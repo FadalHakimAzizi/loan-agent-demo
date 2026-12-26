@@ -45,6 +45,28 @@ def load_application(
     )
 
 
+def count_by_status(session: Session) -> dict[Status, int]:
+    query = select(Application.status, func.count()).group_by(Application.status)
+    return {status: count for status, count in session.execute(query)}
+
+
+def list_applications(
+    session: Session, *, status: Status | None, limit: int, offset: int
+) -> list[Application]:
+    """One page of applications, newest first, each with its recommendation."""
+    query = (
+        select(Application)
+        .options(selectinload(Application.recommendation))
+        # The id decides between equal times, so no row is on two pages or on none.
+        .order_by(Application.submitted_at.desc(), Application.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    if status is not None:
+        query = query.where(Application.status == status)
+    return list(session.scalars(query))
+
+
 def insert_status_change(
     session: Session,
     application: Application,

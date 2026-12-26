@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Pengajuan diterima{% endblock %}
+{% block content %}
+<h1>Pengajuan Anda sudah kami terima</h1>
+<div class="card">
+  <p>Simpan referensi ini. Hanya dengan referensi ini status pengajuan dapat dibuka.</p>
+  <p class="reference">{{ reference }}</p>
+  <p><a class="button primary" href="/status/{{ reference }}">Lihat status pengajuan</a></p>
+</div>
+<p><a href="/ajukan">Buat pengajuan lain</a></p>
+{% endblock %}
