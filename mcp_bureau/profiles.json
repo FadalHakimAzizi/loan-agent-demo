@@ -1,0 +1,651 @@
+[
+  {
+    "nik": "0000000000000001",
+    "registered_name": "Contoh Riwayat Kuat",
+    "category": "strong_history",
+    "report": {
+      "score": 760,
+      "thin_file": false,
+      "file_age_months": 48,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000002",
+    "registered_name": "Contoh Riwayat Tipis",
+    "category": "thin_file",
+    "report": {
+      "score": null,
+      "thin_file": true,
+      "file_age_months": 0,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000003",
+    "registered_name": "Contoh Tunggakan Lampau",
+    "category": "past_delinquency",
+    "report": {
+      "score": 645,
+      "thin_file": false,
+      "file_age_months": 36,
+      "late_payments_24m": 2,
+      "worst_delinquency_days_24m": 45,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 2100000,
+        "monthly_installment_rp": 350000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000004",
+    "registered_name": "Contoh Tunggakan Berjalan",
+    "category": "current_delinquency",
+    "report": {
+      "score": 610,
+      "thin_file": false,
+      "file_age_months": 32,
+      "late_payments_24m": 1,
+      "worst_delinquency_days_24m": 45,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 3000000,
+        "monthly_installment_rp": 500000,
+        "status": "overdue",
+        "current_days_overdue": 45
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000005",
+    "registered_name": "Contoh Gangguan Layanan",
+    "category": "temporarily_unavailable",
+    "report": {
+      "score": 700,
+      "thin_file": false,
+      "file_age_months": 24,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000006",
+    "registered_name": "Contoh Respons Lambat",
+    "category": "slow_answer",
+    "report": {
+      "score": 715,
+      "thin_file": false,
+      "file_age_months": 24,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [],
+    "delay_seconds": 11
+  },
+  {
+    "nik": "0000000000000007",
+    "registered_name": "Contoh Riwayat Kuat Dua",
+    "category": "strong_history",
+    "report": {
+      "score": 785,
+      "thin_file": false,
+      "file_age_months": 84,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 2400000,
+        "monthly_installment_rp": 400000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000008",
+    "registered_name": "Contoh Riwayat Kuat Tiga",
+    "category": "strong_history",
+    "report": {
+      "score": 810,
+      "thin_file": false,
+      "file_age_months": 96,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000009",
+    "registered_name": "Contoh Riwayat Kuat Empat",
+    "category": "strong_history",
+    "report": {
+      "score": 835,
+      "thin_file": false,
+      "file_age_months": 120,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 3600000,
+        "monthly_installment_rp": 520000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 1350000,
+        "monthly_installment_rp": 225000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000010",
+    "registered_name": "Contoh Riwayat Kuat Lima",
+    "category": "strong_history",
+    "report": {
+      "score": 820,
+      "thin_file": false,
+      "file_age_months": 72,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Three",
+        "outstanding_balance_rp": 4800000,
+        "monthly_installment_rp": 680000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000011",
+    "registered_name": "Contoh Riwayat Kuat Enam",
+    "category": "strong_history",
+    "report": {
+      "score": 850,
+      "thin_file": false,
+      "file_age_months": 132,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000012",
+    "registered_name": "Contoh Riwayat Kuat Tujuh",
+    "category": "strong_history",
+    "report": {
+      "score": 748,
+      "thin_file": false,
+      "file_age_months": 42,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 2200000,
+        "monthly_installment_rp": 310000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000013",
+    "registered_name": "Contoh Riwayat Kuat Delapan",
+    "category": "strong_history",
+    "report": {
+      "score": 790,
+      "thin_file": false,
+      "file_age_months": 60,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-18"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 7200000,
+        "monthly_installment_rp": 850000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Three",
+        "outstanding_balance_rp": 2600000,
+        "monthly_installment_rp": 340000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000014",
+    "registered_name": "Contoh Riwayat Tipis Dua",
+    "category": "thin_file",
+    "report": {
+      "score": null,
+      "thin_file": true,
+      "file_age_months": 0,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000015",
+    "registered_name": "Contoh Riwayat Tipis Tiga",
+    "category": "thin_file",
+    "report": {
+      "score": null,
+      "thin_file": true,
+      "file_age_months": 0,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000016",
+    "registered_name": "Contoh Riwayat Tipis Empat",
+    "category": "thin_file",
+    "report": {
+      "score": null,
+      "thin_file": true,
+      "file_age_months": 0,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000017",
+    "registered_name": "Contoh Tunggakan Lampau Dua",
+    "category": "past_delinquency",
+    "report": {
+      "score": 655,
+      "thin_file": false,
+      "file_age_months": 28,
+      "late_payments_24m": 1,
+      "worst_delinquency_days_24m": 31,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 1960000,
+        "monthly_installment_rp": 280000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000018",
+    "registered_name": "Contoh Tunggakan Lampau Tiga",
+    "category": "past_delinquency",
+    "report": {
+      "score": 625,
+      "thin_file": false,
+      "file_age_months": 42,
+      "late_payments_24m": 3,
+      "worst_delinquency_days_24m": 60,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000019",
+    "registered_name": "Contoh Tunggakan Lampau Empat",
+    "category": "past_delinquency",
+    "report": {
+      "score": 605,
+      "thin_file": false,
+      "file_age_months": 52,
+      "late_payments_24m": 4,
+      "worst_delinquency_days_24m": 90,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Three",
+        "outstanding_balance_rp": 6200000,
+        "monthly_installment_rp": 850000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 3000000,
+        "monthly_installment_rp": 470000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000020",
+    "registered_name": "Contoh Tunggakan Berjalan Dua",
+    "category": "current_delinquency",
+    "report": {
+      "score": 630,
+      "thin_file": false,
+      "file_age_months": 34,
+      "late_payments_24m": 2,
+      "worst_delinquency_days_24m": 36,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Three",
+        "outstanding_balance_rp": 4400000,
+        "monthly_installment_rp": 735000,
+        "status": "overdue",
+        "current_days_overdue": 36
+      },
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 1100000,
+        "monthly_installment_rp": 185000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000021",
+    "registered_name": "Contoh Tunggakan Berjalan Tiga",
+    "category": "current_delinquency",
+    "report": {
+      "score": 580,
+      "thin_file": false,
+      "file_age_months": 38,
+      "late_payments_24m": 3,
+      "worst_delinquency_days_24m": 60,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 3600000,
+        "monthly_installment_rp": 640000,
+        "status": "overdue",
+        "current_days_overdue": 60
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000022",
+    "registered_name": "Contoh Tunggakan Berjalan Empat",
+    "category": "current_delinquency",
+    "report": {
+      "score": 550,
+      "thin_file": false,
+      "file_age_months": 39,
+      "late_payments_24m": 5,
+      "worst_delinquency_days_24m": 75,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 4900000,
+        "monthly_installment_rp": 725000,
+        "status": "overdue",
+        "current_days_overdue": 75
+      },
+      {
+        "lender": "Demo Credit Three",
+        "outstanding_balance_rp": 1600000,
+        "monthly_installment_rp": 270000,
+        "status": "overdue",
+        "current_days_overdue": 8
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000023",
+    "registered_name": "Contoh Cicilan Tinggi Satu",
+    "category": "high_existing_debt",
+    "report": {
+      "score": 710,
+      "thin_file": false,
+      "file_age_months": 48,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 12600000,
+        "monthly_installment_rp": 1800000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 8100000,
+        "monthly_installment_rp": 1350000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Three",
+        "outstanding_balance_rp": 5200000,
+        "monthly_installment_rp": 850000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000024",
+    "registered_name": "Contoh Cicilan Tinggi Dua",
+    "category": "high_existing_debt",
+    "report": {
+      "score": 695,
+      "thin_file": false,
+      "file_age_months": 54,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Three",
+        "outstanding_balance_rp": 18200000,
+        "monthly_installment_rp": 2600000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 11900000,
+        "monthly_installment_rp": 1700000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000025",
+    "registered_name": "Contoh Cicilan Tinggi Tiga",
+    "category": "high_existing_debt",
+    "report": {
+      "score": 680,
+      "thin_file": false,
+      "file_age_months": 60,
+      "late_payments_24m": 1,
+      "worst_delinquency_days_24m": 15,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit One",
+        "outstanding_balance_rp": 8500000,
+        "monthly_installment_rp": 1200000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 7200000,
+        "monthly_installment_rp": 1100000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Three",
+        "outstanding_balance_rp": 6100000,
+        "monthly_installment_rp": 900000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Four",
+        "outstanding_balance_rp": 5600000,
+        "monthly_installment_rp": 800000,
+        "status": "current",
+        "current_days_overdue": 0
+      },
+      {
+        "lender": "Demo Credit Five",
+        "outstanding_balance_rp": 4700000,
+        "monthly_installment_rp": 650000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000026",
+    "registered_name": "Contoh Cicilan Tinggi Empat",
+    "category": "high_existing_debt",
+    "report": {
+      "score": 750,
+      "thin_file": false,
+      "file_age_months": 72,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Four",
+        "outstanding_balance_rp": 30000000,
+        "monthly_installment_rp": 4500000,
+        "status": "current",
+        "current_days_overdue": 0
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000027",
+    "registered_name": "Contoh Batas Skor Bawah",
+    "category": "borderline",
+    "report": {
+      "score": 599,
+      "thin_file": false,
+      "file_age_months": 24,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000028",
+    "registered_name": "Contoh Batas Skor Tepat",
+    "category": "borderline",
+    "report": {
+      "score": 600,
+      "thin_file": false,
+      "file_age_months": 24,
+      "late_payments_24m": 0,
+      "worst_delinquency_days_24m": 0,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": []
+  },
+  {
+    "nik": "0000000000000029",
+    "registered_name": "Contoh Batas Hari Tepat",
+    "category": "borderline",
+    "report": {
+      "score": 670,
+      "thin_file": false,
+      "file_age_months": 30,
+      "late_payments_24m": 1,
+      "worst_delinquency_days_24m": 30,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 2100000,
+        "monthly_installment_rp": 350000,
+        "status": "overdue",
+        "current_days_overdue": 30
+      }
+    ]
+  },
+  {
+    "nik": "0000000000000030",
+    "registered_name": "Contoh Batas Hari Lewat",
+    "category": "borderline",
+    "report": {
+      "score": 670,
+      "thin_file": false,
+      "file_age_months": 30,
+      "late_payments_24m": 1,
+      "worst_delinquency_days_24m": 31,
+      "report_date": "2026-11-25"
+    },
+    "active_loans": [
+      {
+        "lender": "Demo Credit Two",
+        "outstanding_balance_rp": 2100000,
+        "monthly_installment_rp": 350000,
+        "status": "overdue",
+        "current_days_overdue": 31
+      }
+    ]
+  }
+]
