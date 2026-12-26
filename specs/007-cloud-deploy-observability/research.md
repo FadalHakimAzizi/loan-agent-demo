@@ -85,10 +85,12 @@ Checked on 2026-12-26 with Context7 (`/redis/redis-py`, `/open-telemetry/opentel
 
 - **Cloud Run**, Singapore. The app uses instance-based billing, because agent runs happen outside requests,
   and at most 1 instance. It scales to zero: an instance stays up to 15 minutes after the last request, which
-  is longer than a run may take (10 minutes).
+  is longer than a run may take (10 minutes). Cloud Run does not promise those minutes. A run that is cut off is
+  ended at the next start and referred to an officer (feature 003).
+- The bureau uses instance-based billing too, because its traces are sent in the background, after the answer.
 - **Cost**: Singapore has tier 2 prices, US$0.0000216 per vCPU-second and US$0.0000024 per GiB-second. One vCPU with
   512 MiB costs about US$0.08 an hour. The free allowance covers about 55 hours a month, and US$5 pays for
-  about 60 more, so the demo may be awake almost 4 hours a day. A bot that keeps it awake all month would cost
+  about 60 more, so the two services together may be awake almost 4 hours a day. A bot that keeps it awake all month would cost
   more, so the steps include a budget alert.
 - **Neon** (free: 1 GB, 100 compute hours a month) and **Upstash Redis** (free: 250 MB, 500,000 commands a month) are
   the managed stores. Both close idle connections, so the pool tests a connection before it uses it.
@@ -96,4 +98,5 @@ Checked on 2026-12-26 with Context7 (`/redis/redis-py`, `/open-telemetry/opentel
 - `/health` is the start-up probe. Cloud Run reserves some paths that end in `z`, so it is not `/healthz`.
 - The bureau is open to the internet but refuses every call without its key (FR-002). Google's own access check
   is not used, because it needs the same `Authorization` header.
-- **Not tested yet**: `gcloud` is not installed and nothing is deployed.
+- **Not tested yet**: `gcloud` is not installed and nothing is deployed. `deploy/deploy.sh` ran against a stand-in for
+  `gcloud` that starts local containers with the same settings and memory limit.

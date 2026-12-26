@@ -4,10 +4,11 @@ Needs Docker. A Groq key is optional: without it every application is referred t
 
 ```bash
 uv run python deploy/demo_env.py          # once: writes .env.demo with random local secrets
-docker compose -f compose.demo.yml --env-file .env.demo up --build -d --wait
+docker build -t loan-agent .              # again after every change of the code
+docker compose -f compose.demo.yml --env-file .env.demo up -d --wait
 ```
 
-To use the AI, put `GROQ_API_KEY=...` in `.env.demo` before the second command.
+To use the AI, put `GROQ_API_KEY=...` in `.env.demo` before the last command.
 
 1. Open `http://127.0.0.1:8080`. The form shows the demo notice and the three steps.
 2. Send a demo applicant. Follow its status page.
@@ -15,7 +16,7 @@ To use the AI, put `GROQ_API_KEY=...` in `.env.demo` before the second command.
 4. Sign out, choose "Masuk sebagai Officer Demo B", and disburse it.
 5. Open `http://127.0.0.1:16686` (Jaeger), service `loan-agent`. The trace of the run holds the spans of both
    services.
-6. Set `VISITOR_DAILY_LIMIT=1` in `.env.demo`, run the second command again, and send two applications. The second is
+6. Set `VISITOR_DAILY_LIMIT=1` in `.env.demo`, run the last command again, and send two applications. The second is
    refused with a polite message.
 7. Set `AI_DAILY_TOKEN_BUDGET=0` in the same way. A new application goes straight to an officer, and the status page
    says why.

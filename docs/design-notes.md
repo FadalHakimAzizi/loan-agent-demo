@@ -276,3 +276,59 @@ on the server.
 Jinja2 escapes every value. In addition, the pages send a Content-Security-Policy without any inline
 script or style. If a template ever skipped the escaping, the browser would still not run the script.
 The price is that HTMX runs without its features that need `eval`.
+
+## Feature 007: Redis counts, and the two limits fail in different directions
+
+Redis holds the submissions per visitor and the AI usage of the day. The day is part of the key, so
+nothing has to reset the counters, and `INCR` counts correctly when two requests arrive together.
+PostgreSQL could do the same with a table and a clean-up. Redis is the usual tool for this and keeps the
+counters away from the data that the daily reset deletes. Without Redis, submissions are still accepted,
+because the visitor limit is only a courtesy. No AI run starts, though, because the budget is the only
+thing that caps the cost.
+
+## Feature 007: The cost is counted in picodollars
+
+Redis adds whole numbers exactly and decimals as floating point. A price per million tokens has at most
+six decimals, so the cost of one token is a whole number of picodollars (10^-12 US$). The counter
+therefore never rounds, and the code needs no `float` for money.
+
+## Feature 007: The visitor's address is read from the right
+
+`X-Forwarded-For` starts with whatever the visitor sent. Only the entries added by our own proxies can be
+trusted, and those are at the end. `TRUSTED_PROXIES` says how many there are: 0 on a laptop, 1 on Cloud
+Run. Taking the first entry, as many examples do, would let anyone reset their limit with a made-up header.
+The address itself is never stored, only a keyed hash that expires after two days.
+
+## Feature 007: A daily reset without a scheduler
+
+The demo sleeps when nobody visits. A scheduler would have to wake it at midnight, and that is one more
+service to set up. Instead, the app checks at its start and at every poll whether today's reset was done,
+under the lock that claiming a run uses. Nobody can see yesterday's data, because the check at start runs
+before the first page is served. Only applications of earlier days are removed.
+
+## Feature 007: Prepared examples never show an invented AI answer
+
+Four of the five example applications were not reviewed by the AI. They could look better with a written
+recommendation, but a visitor would take it for real AI output. They say that they were prepared
+without AI, and a fifth example goes through the real agent.
+
+## Feature 007: Traces hold results, not contents
+
+The console already shows what the AI read and wrote, masked, to officers only. The tracing view is for
+time and tokens across services, so our spans hold names, results, and counts. An exporter of our own masks
+every text again and drops recorded exceptions, because libraries write those. FastAPI's own request spans
+are switched off: they would hold the address of each status page, which is all that protects it.
+
+## Feature 007: One image, and an allowlist for what goes in
+
+Both services share most dependencies, so one image with two commands is simpler than two images that can
+drift apart. `.dockerignore` refuses everything and allows six names. A list of forbidden files fails
+silently when somebody adds a new secret file; this list fails loudly when somebody adds new code. CI
+builds the image next to a file with secrets and checks its contents.
+
+## Feature 007: The demo runs completely in Docker before it runs in the cloud
+
+The team wanted no cloud cost yet. The Compose demo uses the same image, the same settings, and the same
+protocol for traces as the cloud, so the cloud step changes addresses and secrets only. This
+already showed one mistake: the bureau refused calls from every host but `localhost`, which no earlier
+test had noticed, because they all called it from the same machine.

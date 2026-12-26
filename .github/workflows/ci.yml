@@ -58,3 +58,38 @@ jobs:
 
       - name: Test
         run: uv run pytest
+
+  image:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+
+      - name: Check the deploy script
+        run: shellcheck deploy/deploy.sh
+
+      # Before the build: a file with secrets lies next to the code, as on a laptop.
+      - name: Write random demo secrets
+        run: python3 deploy/demo_env.py
+
+      - name: Build the image
+        run: docker build --tag loan-agent .
+
+      - name: Check that the image holds only the allowed files
+        run: |
+          found="$(docker run --rm --user root loan-agent sh -c 'ls -A /srv; find / -xdev -name ".env*"')"
+          expected="$(printf '%s\n' .venv alembic.ini app config mcp_bureau pyproject.toml uv.lock)"
+          diff <(echo "$expected") <(echo "$found")
+
+      - name: Start the whole demo
+        run: docker compose -f compose.demo.yml --env-file .env.demo up --detach --wait
+
+      - name: Open the demo
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+          curl --fail --silent --show-error http://127.0.0.1:8080/ajukan | grep "Demo publik"
+
+      - name: Show the logs of a failed start
+        if: failure()
+        run: docker compose -f compose.demo.yml --env-file .env.demo logs

@@ -1,0 +1,103 @@
+# The whole public demo on one laptop: app, credit bureau, PostgreSQL, Redis, and a tracing view.
+#
+#   uv run python deploy/demo_env.py
+#   docker build -t loan-agent .
+#   docker compose -f compose.demo.yml --env-file .env.demo up -d --wait
+#
+# App: http://127.0.0.1:8080    Traces: http://127.0.0.1:16686
+#
+# It has its own name and its own data, so the daily reset never touches the development database.
+# The build is a command of its own: both services use the image, and Compose 5.6 on Windows refuses
+# to build in a folder that was opened with a small drive letter (docker/compose issue 14285).
+name: loan-agent-demo
+
+services:
+  app:
+    image: loan-agent
+    pull_policy: never
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8080}:8080"
+    environment:
+      PUBLIC_DEMO: "true"
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?run deploy/demo_env.py first}@postgres:5432/loan_agent
+      REDIS_URL: redis://redis:6379/0
+      SESSION_SECRET: ${SESSION_SECRET:?run deploy/demo_env.py first}
+      OFFICER_KEYS: ${OFFICER_KEYS:?run deploy/demo_env.py first}
+      # Without a key every application is referred to an officer.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      BUREAU_URL: http://bureau:8001/mcp
+      BUREAU_ACCESS_KEY: ${BUREAU_ACCESS_KEY:?run deploy/demo_env.py first}
+      AGENT_MAX_RUNS: "1"
+      # Everybody on one laptop is the same visitor, so the limit is higher here than in the cloud.
+      VISITOR_DAILY_LIMIT: ${VISITOR_DAILY_LIMIT:-20}
+      AI_DAILY_TOKEN_BUDGET: ${AI_DAILY_TOKEN_BUDGET:-150000}
+      AI_DAILY_USD_BUDGET: ${AI_DAILY_USD_BUDGET:-0.50}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    volumes:
+      # A change in config/policy.yaml counts for the next application, without a restart.
+      - ./config:/srv/config:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      bureau: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  bureau:
+    image: loan-agent
+    pull_policy: never
+    command: ["python", "-m", "mcp_bureau", "--transport", "http", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      BUREAU_ACCESS_KEY: ${BUREAU_ACCESS_KEY:?run deploy/demo_env.py first}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8001), 3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run deploy/demo_env.py first}
+      POSTGRES_DB: loan_agent
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h: the server of the first start listens only on its socket and must not count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d loan_agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    # Every counted submission and token is on disk within a second, so a restart keeps the limits.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  jaeger:
+    # Keeps the traces in memory: they are gone after a restart.
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:${DEMO_TRACES_PORT:-16686}:16686"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
