@@ -7,6 +7,8 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from tests.api.helpers import pending
+
 
 def test_migration_creates_the_three_tables(db_engine: Engine):
     tables = set(inspect(db_engine).get_table_names())
@@ -64,3 +66,63 @@ def test_migration_0003_can_be_undone_and_gives_old_applications_a_history(db_se
     ).all()
     assert [tuple(row) for row in history] == [(1, None, "submitted", "system", True)]
     db_session.rollback()
+
+
+def test_migration_0004_can_be_undone(db_session: Session):
+    config = Config("alembic.ini")
+    config.attributes["connection"] = db_session.connection()
+    command.downgrade(config, "0003")
+    assert "agent_runs" not in inspect(db_session.connection()).get_table_names()
+    command.upgrade(config, "head")
+    db_session.rollback()
+
+
+INSERT_RUN = text(
+    "INSERT INTO agent_runs (id, application_id, status, model, started_at, input_tokens, "
+    "cached_input_tokens, output_tokens) "
+    "VALUES (gen_random_uuid(), :id, 'in_progress', 'test', now(), 0, 0, 0)"
+)
+INSERT_RECOMMENDATION = text(
+    """
+    INSERT INTO recommendations (application_id, run_id, decision, source, original_decision,
+        reasons, replacement_reason, failure_code, final_check_id, created_at)
+    SELECT :id, r.id, :decision, :source, :original, '[]', :replacement, :failure, e.id, now()
+    FROM agent_runs r JOIN evaluations e ON e.application_id = r.application_id
+    WHERE r.application_id = :id AND e.identity_result IS NOT NULL
+    """
+)
+
+
+def test_the_database_refuses_a_second_run(db_session: Session):
+    application_id = pending(db_session)
+    db_session.execute(INSERT_RUN, {"id": application_id})
+    with pytest.raises(IntegrityError, match="uq_agent_runs_application_id"):
+        db_session.execute(INSERT_RUN, {"id": application_id})
+
+
+@pytest.mark.parametrize(
+    ("source", "original", "replacement", "failure"),
+    [
+        ("system_fallback", None, None, "connection_error"),
+        ("replaced_by_system", "approve", "Alasan.", None),
+        ("ai", "reject", None, None),
+        ("ai", None, None, None),
+    ],
+)
+def test_the_database_refuses_an_approve_that_is_not_the_ai_recommendation(
+    db_session: Session, source: str, original: str | None, replacement: str | None, failure
+):
+    application_id = pending(db_session)
+    db_session.execute(INSERT_RUN, {"id": application_id})
+    with pytest.raises(IntegrityError, match="ck_recommendations_"):
+        db_session.execute(
+            INSERT_RECOMMENDATION,
+            {
+                "id": application_id,
+                "decision": "approve",
+                "source": source,
+                "original": original,
+                "replacement": replacement,
+                "failure": failure,
+            },
+        )

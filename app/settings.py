@@ -7,8 +7,9 @@ Tests change a value with monkeypatch.setenv(...) and then call get_settings.cac
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated, Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +28,27 @@ class Settings(BaseSettings):
     # Demo officers and their own keys, as JSON: {"officer-a": "...", "officer-b": "..."}.
     # Without any officer, every officer request is refused.
     officer_keys: dict[str, SecretStr] = {}
+
+    # AI service (AGENTS.md section 6). Without a key, every application is referred to a human.
+    groq_api_key: SecretStr | None = None
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_effort: Literal["low", "medium", "high"] = "medium"
+    llm_max_completion_tokens: Annotated[int, Field(ge=256)] = 2048
+
+    # Limits of an agent run (spec 003). A step is one AI call. 0 runs means that none start here.
+    agent_step_limit: Annotated[int, Field(ge=1)] = 15
+    agent_time_limit_seconds: Annotated[float, Field(gt=0)] = 300
+    agent_max_runs: Annotated[int, Field(ge=0)] = 2
+
+    # Credit bureau (feature 002). Without a URL, it is started as a local program.
+    bureau_url: str | None = None
+    bureau_access_key: SecretStr | None = None
+    bureau_timeout_seconds: Annotated[float, Field(gt=0)] = 10
+
+    @field_validator("groq_api_key", "bureau_url", "bureau_access_key", mode="before")
+    @classmethod
+    def treat_an_empty_value_as_not_set(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("officer_keys")
     @classmethod

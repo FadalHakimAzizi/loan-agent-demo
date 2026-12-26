@@ -117,3 +117,89 @@ a SQLAlchemy session otherwise keeps the values it read before it waited.
 No headers, an unknown officer, and another officer's key all give the same 401, before the body or the
 application is looked at. The caller cannot find out which officers or applications exist. Two officers
 with the same key are refused at start-up, because one person could then approve and pay the same loan.
+
+## 2026-12-26: Use PostgreSQL as the queue of agent runs
+
+A submitted application without a run is waiting; there is no second list. Workers claim the oldest one
+under an advisory lock, which also keeps the limit of two runs for all processes. A Redis list would be a
+second write after the commit, and a crash between the two would lose the run. Redis is a better fit for
+the counters of feature 007.
+
+## 2026-12-26: Give the AI tools without input
+
+No tool has a parameter. The system adds the NIK, name, and amounts of the application under review, so a
+manipulated model has nothing to choose. The MCP adapter drops the bureau's input schema when it converts
+a tool for Groq. The cost is that the agent cannot answer "what if" questions, which nobody asked for.
+
+## 2026-12-26: Handle every AI failure in our own loop
+
+The SDK's automatic retries are off, because a hidden retry would be missing from the trace. The loop waits
+for `retry-after` inside the attempt: on a free plan a rate limit is a normal event, not a failure. Other
+temporary failures end the attempt, and the run has one more.
+
+## 2026-12-26: Return failures from the loop instead of raising them
+
+The MCP client runs a task group, which wraps an exception that passes through it. The loop therefore
+returns `Submitted` or `Failed`. The time limit does cancel through the client, and the client must see that
+cancellation when it closes; closing it as if nothing had happened never returned in our tests.
+
+## 2026-12-26: Refuse amounts and percentages in the AI's reasons
+
+The reasons may only cite rules. The officer sees the numbers of the stored final check next to them, so a
+wrong number written by the model can never appear. The check is a pattern, not a language model; it may
+refuse a harmless sentence, and the model then simply writes it again.
+
+## 2026-12-26: Commit every trace step at once
+
+Each step is its own small transaction, and the outcome is one transaction with the final check, the
+recommendation, and the status. After a crash, the trace shows how far the run came, and the application is
+never left with half an outcome.
+
+## Feature 002 — Official MCP SDK over stdio and Streamable HTTP
+
+The bureau registers three tools with the low-level `Server` from the MCP Python SDK 2.3.0.
+The same handlers run over stdio during development and stateless Streamable HTTP when the bureau
+is served over a network. The lending adapter uses the SDK client for discovery and validates the
+structured reply against the expected result type for each tool. Its default deadline is 10
+seconds per tool call. The 11-second fixture exercises that deadline in integration tests.
+
+The low-level callbacks give the bureau control over argument validation, safe failure envelopes,
+and audit events for invalid arguments. The high-level `MCPServer` decorators perform validation
+before the application handler. Handwritten JSON-RPC would move framing, session handling, and
+cancellation into application code. The pinned SDK keeps that work in the protocol layer.
+[SDK research and version references](../specs/002-credit-bureau-mcp/research.md)
+
+## Feature 002 — HTTP authorization at the ASGI boundary
+
+An ASGI wrapper checks bearer credentials before the SDK reads the request body. It compares the
+supplied key with `BUREAU_ACCESS_KEY` in constant time and returns a generic HTTP 401 on failure.
+HTTP startup requires a configured key. The adapter checks the actual HTTP status so callers can
+identify an access refusal even when the MCP SDK would present a generic RPC error.
+
+Checking credentials in each tool would leave discovery outside that check. The SDK's OAuth
+integration would add identity and token infrastructure for a single lending service in this demo.
+The shared environment key covers every HTTP request and lets feature 007 manage its deployment
+and rotation through a secret manager. The stdio transport uses the local process boundary.
+
+## Feature 002 — Static synthetic profiles and independent expected outcomes
+
+The bureau validates and indexes `profiles.json` once when the process starts. Its three capabilities
+use fixed snapshots and deterministic lookups. Loan amounts are whole rupiah in the fixture and MCP
+JSON. The bureau sums installments with `Decimal` at a precision that preserves the lending storage
+range. `catalog.json` records the expected replies for each scenario for tests and later evaluations.
+
+A database would add schema and startup dependencies to a fixture that is edited between runs.
+Generating expected replies from the server would let the same bug affect the result and its test
+expectation. Static profiles and independently specified replies let tests check the behavior at the
+process boundary and run without a database or model call.
+
+## Feature 002 — Structured audit events with limited identifiers
+
+The bureau writes one JSON event to stderr for each tool call that reaches a handler and each HTTP
+authorization refusal. It records the outcome, UTC timestamp, elapsed time from a monotonic clock,
+and the last four digits of a validated NIK. A missing or malformed NIK and an authorization
+refusal use `null`. A cancelled handler records `cancelled` and propagates cancellation.
+
+Full-payload logging with redaction would make privacy depend on every diagnostic path correctly
+scrubbing arbitrary request data. Fixed fields let operators count and time outcomes using the
+same event format over both transports. Protocol messages continue to use stdio stdout.

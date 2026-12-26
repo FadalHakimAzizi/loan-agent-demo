@@ -38,8 +38,9 @@ mismatch case with its mismatching name, and compare the answers with the catalo
 
 **Acceptance Scenarios**:
 
-1. **Given** a profile, **When** its identity is verified with the registered name, or the same
-   name with different letter case or extra spaces, **Then** the bureau answers "match".
+1. **Given** a regular profile, **When** its identity is verified with the registered name, or
+   the same name with different letter case, extra spaces, or punctuation, **Then** the bureau
+   answers "match" as long as the name still has the same word boundaries.
 2. **Given** an identity mismatch case, **When** its NIK is verified with the mismatching name,
    **Then** the bureau answers "identity mismatch", and the answer does not contain the
    registered name.
@@ -127,29 +128,34 @@ for a strong-history profile without using any knowledge of the bureau's interna
 1. **Given** a client connected to the bureau, **When** it asks which capabilities exist, **Then**
    it gets exactly three, "verify identity", "get credit report", and "list active loans", each
    with a description and a definition of its inputs.
-2. **Given** that list, **When** the lending system turns the capabilities into tools for its AI
-   agent and the agent calls one, **Then** the call returns the same result as a direct request.
+2. **Given** that list, **When** the lending system calls each capability through its bureau
+   client, **Then** the call returns the same result as a direct request.
+
+Feature 003 verifies the recommendation agent discovers and calls these same capabilities.
 
 ---
 
 ### User Story 5 - Keep identifiers out of the bureau's logs (Priority: P2)
 
-An operator reads the bureau's request log and can see every request (which capability, the
-masked NIK, the result type, the time, and how long it took) without seeing a full NIK or the
-applicant's name.
+An operator reads the bureau's audit log and can see each lookup attempt and network access
+refusal, with its capability, masked NIK when available, result type, time, and duration. The
+log contains neither full NIKs nor applicant names.
 
-**Why this priority**: every request carries a NIK, so the request log is the most likely place
-for identity numbers to leak (constitution principle III).
+**Why this priority**: lookup requests carry applicant identifiers, so the request log is a
+likely place for identity numbers to leak (constitution principle III).
 
 **Independent Test**: run all requests of the test suite, including invalid and unknown ones, and
 scan the bureau's log for full NIKs and applicant names.
 
 **Acceptance Scenarios**:
 
-1. **Given** any request, valid or not, **When** the bureau logs it, **Then** the entry shows the
-   NIK with only its last 4 digits visible, and does not contain the applicant's name.
-2. **Given** a test run, **When** the log is reviewed, **Then** there is exactly one entry per
-   request.
+1. **Given** a lookup with a well-formed NIK, **When** the bureau logs it, **Then** the entry shows
+   only the last 4 digits and omits the applicant's name.
+2. **Given** a lookup with a missing or malformed NIK, or a network access refusal, **When** the
+   bureau logs it, **Then** the entry leaves the NIK empty and omits the applicant's name.
+3. **Given** a mix of lookup attempts, network access refusals, and successful capability discovery,
+   **When** the audit log is reviewed, **Then** each lookup attempt and refusal has exactly one
+   entry, and discovery adds zero lookup audit entries.
 
 ---
 
@@ -179,8 +185,8 @@ match the entry.
 - A malformed NIK (not exactly 16 digits, contains letters or spaces, or does not start with "00")
   returns an "invalid request" result that names the problem, not "not found".
 - A missing or empty name returns "invalid request".
-- Names that differ only in letter case, extra spaces, or punctuation match. Any other difference,
-  including a different spelling such as "Muhammad" and "Muhamad", is a mismatch.
+- Names that differ only in letter case, punctuation, or redundant whitespace match when their
+  word boundaries agree. Joining or splitting words or changing their spelling is a mismatch.
 - A past-delinquency profile has a worst delinquency above 30 days but no loan overdue today, so
   its highest current days overdue is 0.
 - A profile can hold up to five active loans; all of them are listed.
@@ -220,9 +226,10 @@ match the entry.
 - **FR-008**: A well-formed NIK with no file MUST return "not found". The bureau MUST keep
   answering after any request, whatever its input.
 - **FR-009**: When the name does not match the name registered for the NIK, every capability MUST
-  return "identity mismatch". Two names match when they are equal after ignoring letter case,
-  extra spaces, and punctuation; there is no fuzzy matching. The bureau MUST NOT reveal the
-  registered name in any answer.
+  return "identity mismatch". To compare names, ignore letter case and punctuation, trim leading
+  and trailing whitespace, and collapse consecutive internal whitespace into a single space.
+  Require the resulting names to match exactly. The bureau MUST NOT reveal the registered name
+  in any answer.
 - **FR-010**: The bureau MUST hold about 30 synthetic profiles, with at least:
   - 8 strong history;
   - 4 thin file;
@@ -245,9 +252,13 @@ match the entry.
 - **FR-013**: Answers MUST be deterministic: the same NIK and name always give the same answer.
 - **FR-014**: Profiles MUST be changeable by editing the bureau's dataset, without changing
   program code.
-- **FR-015**: The bureau MUST log every request with the capability, the NIK masked to its last 4
-  digits, the result type, the time, and the duration. Logs MUST NOT contain a full NIK or the
-  applicant's name.
+- **FR-015**: The bureau MUST write one audit entry for every request that reaches a bureau
+  capability, including invalid arguments and cancellations, and for every network access refusal.
+  Each entry MUST include the capability or access boundary, the result type, the time, the
+  duration, and a NIK field. Show only the last 4 digits of a well-formed NIK. Leave the field
+  empty for a missing or malformed NIK and for access refusals, where the request body stays
+  unread. Capability discovery and protocol operations outside a bureau capability are outside
+  this audit count. Logs MUST NOT contain full NIKs or applicant names.
 - **FR-016**: Money amounts MUST be whole rupiah.
 - **FR-017**: When the bureau is reached over a network, it MUST refuse every request that does
   not carry the correct access key with an "unauthorized" result, without running any capability,
@@ -280,9 +291,9 @@ match the entry.
 - **SC-002**: In a run of at least 100 requests with unknown, malformed, or mismatching inputs,
   100% receive a clear result other than "found" or "match", and the bureau answers every later
   request.
-- **SC-003**: The lending system's AI agent discovers all three capabilities and completes an
-  identity check, a credit report, and an active loans lookup for an applicant with no manual
-  step.
+- **SC-003**: The lending system's bureau client discovers all three capabilities and completes
+  an identity check, a credit report, and an active loans lookup for an applicant with no manual
+  step. Feature 003 repeats the check through the recommendation agent.
 - **SC-004**: Zero full NIKs and zero applicant names are found in the bureau's log after the
   complete test run.
 - **SC-005**: Every category in FR-010 has at least its minimum number of profiles.

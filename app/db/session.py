@@ -16,7 +16,8 @@ from app.settings import get_settings
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url)
+    # hide_parameters: a database error must not write applicant data to the log.
+    return create_engine(get_settings().database_url, hide_parameters=True)
 
 
 @lru_cache
