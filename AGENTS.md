@@ -134,6 +134,9 @@ Never put API keys, secrets, personal data, or private code into a Context7 quer
 - Python 3.12, `uv`, `ruff` (lint + format), type hints, `pytest`.
 - FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic, PostgreSQL. Use `Decimal` for money, never `float`.
 - Groq Python SDK (`groq`), MCP Python SDK. Officer console: Jinja2 + HTMX inside the FastAPI app, with no frontend build step.
+- Redis for short-lived state only: the per-visitor rate limit and the daily AI budget (007), and the
+  queue of agent runs if the 003 plan needs one. Applications, decisions, disbursements, and idempotency
+  keys stay in PostgreSQL.
 - Docker; Google Cloud Run for deployment.
 - Code, comments, commits (Conventional Commits), specs, and README are in English. Agent messages to applicants are in Indonesian.
 
