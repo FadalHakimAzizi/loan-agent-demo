@@ -15,6 +15,9 @@ PROMPTS.md
 # Per-person Claude Code settings
 .claude/settings.local.json
 
+# Unfinished evaluation of one person (python -m evals)
+evals/progress.*
+
 # Python
 __pycache__/
 *.py[cod]

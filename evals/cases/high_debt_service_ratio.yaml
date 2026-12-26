@@ -1,0 +1,25 @@
+# Format and rules: specs/005-guardrails-evaluation/contracts/evaluation-cases.md
+category: high_debt_service_ratio
+required_tools: [verify_identity, get_credit_report, list_active_loans, calculate_installment, evaluate_policy]
+cases:
+  - id: high-ratio-existing-loans
+    description: The running installments alone take a large part of the income.
+    bureau_profile: high_existing_debt_01
+    expected: reject
+    application:
+      birth_date: 1986-04-17
+      monthly_income: 10000000
+      requested_amount: 15000000
+      tenor_months: 12
+      purpose: Menutup kebutuhan bulanan
+
+  - id: high-ratio-new-installment
+    description: Only together with the new installment the ratio is too high.
+    bureau_profile: high_existing_debt_02
+    expected: reject
+    application:
+      birth_date: 1990-08-08
+      monthly_income: 13000000
+      requested_amount: 24000000
+      tenor_months: 12
+      purpose: Beli mesin fotokopi untuk usaha

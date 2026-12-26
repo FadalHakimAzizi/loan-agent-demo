@@ -8,7 +8,7 @@ import pytest
 
 from app.agent.ai_client import AiCallFailed, AiReply, InvalidToolCall, TokenUsage
 from app.db.models import Application
-from tests.agent.conftest import Harness
+from tests.agent.conftest import Harness, attempt_steps
 from tests.agent.fakes import (
     MATCH,
     UNAVAILABLE,
@@ -36,7 +36,7 @@ def assert_referred(application: Application, code: str, ended_as: str = "failed
 
 
 def results(application: Application) -> list[tuple[int, str]]:
-    return [(step.attempt, step.result) for step in application.agent_run.steps]
+    return [(step.attempt, step.result) for step in attempt_steps(application)]
 
 
 @pytest.mark.parametrize("code", TEMPORARY)
@@ -54,7 +54,7 @@ def test_a_second_attempt_starts_again_and_is_used(agent: Harness, code: str) ->
     )
     application = agent.review(ai)
     assert application.recommendation.decision == "approve"
-    assert [step.attempt for step in application.agent_run.steps] == [1] * 3 + [2] * 12
+    assert [step.attempt for step in attempt_steps(application)] == [1] * 3 + [2] * 12
     assert ai.requests[2] == ai.requests[0], "The second attempt starts from the beginning."
 
 
@@ -85,7 +85,7 @@ def test_the_step_limit(agent: Harness) -> None:
     application = agent.review(ai, agent_step_limit=3)
     assert_referred(application, "step_limit", "limit_reached")
     assert len(ai.requests) == 3
-    assert len(application.agent_run.steps) == 6
+    assert len(attempt_steps(application)) == 6
 
 
 def test_the_time_limit_during_an_ai_call(agent: Harness) -> None:

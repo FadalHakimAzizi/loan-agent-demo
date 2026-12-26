@@ -77,6 +77,52 @@ def test_migration_0004_can_be_undone(db_session: Session):
     db_session.rollback()
 
 
+def test_migration_0005_can_be_undone_and_marks_reviewed_applications(db_session: Session):
+    config = Config("alembic.ini")
+    connection = db_session.connection()
+    config.attributes["connection"] = connection
+    command.downgrade(config, "0004")
+    db_session.execute(INSERT_APPLICATION, {"nik": "0012345678901234"})
+    db_session.execute(INSERT_APPLICATION, {"nik": "0012345678905678"})
+    db_session.execute(
+        text(
+            "INSERT INTO recommendations "
+            "(application_id, decision, source, reasons, failure_code, created_at) "
+            "SELECT id, 'refer_to_human', 'system_fallback', '[]', 'usage_limit', now() "
+            "FROM applications WHERE nik = '0012345678901234'"
+        )
+    )
+    command.upgrade(config, "head")
+    flags = db_session.execute(
+        text(
+            "SELECT nik, injection_check, injection_checked_at IS NOT NULL "
+            "FROM applications ORDER BY nik"
+        )
+    ).all()
+    assert [tuple(row) for row in flags] == [
+        ("0012345678901234", "not_checked", True),
+        ("0012345678905678", None, False),
+    ]
+    db_session.rollback()
+
+
+@pytest.mark.parametrize(
+    ("change", "constraint"),
+    [
+        ("injection_check = 'approved', injection_checked_at = now()", "injection_check_values"),
+        ("injection_check = 'no_sign'", "injection_check_has_time"),
+        ("injection_checked_at = now()", "injection_check_has_time"),
+    ],
+)
+def test_database_rejects_an_invalid_injection_check(
+    db_session: Session, change: str, constraint: str
+):
+    db_session.execute(INSERT_APPLICATION, {"nik": "0012345678901234"})
+    with pytest.raises(IntegrityError, match=constraint):
+        db_session.execute(text(f"UPDATE applications SET {change}"))
+    db_session.rollback()
+
+
 INSERT_RUN = text(
     "INSERT INTO agent_runs (id, application_id, status, model, started_at, input_tokens, "
     "cached_input_tokens, output_tokens) "

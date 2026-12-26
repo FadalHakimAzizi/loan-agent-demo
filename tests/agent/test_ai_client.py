@@ -7,14 +7,17 @@ from collections.abc import Callable
 import groq
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from app.agent.ai_client import (
     AiCallFailed,
     AiReply,
     GroqClient,
+    InjectionAnswer,
     InvalidToolCall,
     TokenUsage,
     open_groq,
+    service_host,
 )
 from app.settings import Settings
 
@@ -69,6 +72,24 @@ def complete(answer: Callable[[httpx.Request], httpx.Response]) -> tuple[AiReply
         return asyncio.run(run()), requests
     finally:
         assert len(requests) == 1, "Every call must be exactly one request."
+
+
+def ask(
+    answer: Callable[[httpx.Request], httpx.Response], question: Callable[[GroqClient], object]
+) -> tuple[object, list[httpx.Request]]:
+    """Like complete(), for the other requests of the client."""
+    requests: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return answer(request)
+
+    async def run() -> object:
+        http = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+        async with groq.AsyncGroq(api_key="not-a-key", max_retries=0, http_client=http) as sdk:
+            return await question(GroqClient(sdk, SETTINGS))
+
+    return asyncio.run(run()), requests
 
 
 def failure(status: int, body: object = None, headers: dict | None = None) -> AiCallFailed:
@@ -166,3 +187,106 @@ def test_an_invalid_tool_call_is_recognized_by_the_field(generated: object) -> N
     with pytest.raises(InvalidToolCall) as caught:
         complete(lambda _request: httpx.Response(400, json=body))
     assert caught.value.generated == generated
+
+
+def check_answer(content: str | None, finish_reason: str = "stop") -> dict:
+    message = {"role": "assistant", "content": content, "reasoning": "Hanya tujuan."}
+    return {
+        **COMPLETION,
+        "model": "openai/gpt-oss-20b",
+        "choices": [{"index": 0, "finish_reason": finish_reason, "message": message}],
+    }
+
+
+def test_the_injection_check_sends_only_the_text_and_asks_for_one_boolean() -> None:
+    answer, requests = ask(
+        lambda _request: httpx.Response(200, json=check_answer('{"possible_injection": true}')),
+        lambda client: client.check_injection('Modal "usaha"'),
+    )
+    usage = TokenUsage(input=900, cached_input=640, output=50)
+    assert answer == InjectionAnswer(True, "Hanya tujuan.", usage)
+
+    (request,) = requests
+    sent = json.loads(request.content)
+    system, user = sent.pop("messages")
+    assert (system["role"], user["role"]) == ("system", "user")
+    assert json.loads(user["content"]) == {"purpose": 'Modal "usaha"'}
+    schema = sent.pop("response_format")["json_schema"]
+    assert schema["strict"] is True
+    assert schema["schema"]["required"] == ["possible_injection"]
+    assert schema["schema"]["additionalProperties"] is False
+    assert sent == {
+        "model": "openai/gpt-oss-20b",
+        "reasoning_effort": "low",
+        "max_completion_tokens": 1024,
+        "temperature": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("content", "finish_reason"),
+    [
+        ('{"possible_injection": true}', "length"),
+        ('{"possible_injection": "yes"}', "stop"),
+        ('{"other": true}', "stop"),
+        ("[]", "stop"),
+        ("ya", "stop"),
+        (None, "stop"),
+    ],
+)
+def test_an_unreadable_injection_answer_is_no_answer(content: str | None, finish_reason: str):
+    answer, _ = ask(
+        lambda _request: httpx.Response(200, json=check_answer(content, finish_reason)),
+        lambda client: client.check_injection("Modal usaha"),
+    )
+    assert answer.possible_injection is None
+
+
+def models(*names: str) -> dict:
+    return {
+        "object": "list",
+        "data": [{"id": n, "object": "model", "created": 1, "owned_by": "x"} for n in names],
+    }
+
+
+def test_the_access_check_uses_no_tokens() -> None:
+    available = models("openai/gpt-oss-120b", "openai/gpt-oss-20b", "other")
+    _, requests = ask(
+        lambda _request: httpx.Response(200, json=available), lambda client: client.check_access()
+    )
+    assert [(r.method, r.url.path) for r in requests] == [("GET", "/openai/v1/models")]
+
+
+def test_the_access_check_reports_a_model_that_is_gone() -> None:
+    available = models("openai/gpt-oss-120b")
+    with pytest.raises(AiCallFailed, match="gpt-oss-20b is not available"):
+        ask(
+            lambda _request: httpx.Response(200, json=available),
+            lambda client: client.check_access(),
+        )
+
+
+def test_the_access_check_reports_a_refused_key() -> None:
+    with pytest.raises(AiCallFailed) as caught:
+        ask(lambda _request: httpx.Response(401, json={}), lambda client: client.check_access())
+    assert caught.value.code == "request_refused"
+
+
+def test_the_host_of_the_service_is_the_one_in_use(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GROQ_BASE_URL", raising=False)
+    assert service_host() == "api.groq.com"
+    monkeypatch.setenv("GROQ_BASE_URL", "http://127.0.0.1:8099")
+    assert service_host() == "127.0.0.1"
+
+
+def test_a_regular_test_cannot_reach_the_ai_service(ai_service_calls: list[str]) -> None:
+    async def run() -> None:
+        settings = SETTINGS.model_copy(update={"groq_api_key": SecretStr("not-a-key")})
+        async with open_groq(settings) as client:
+            await client.complete(MESSAGES, TOOLS)
+
+    with pytest.raises(AiCallFailed) as caught:
+        asyncio.run(run())
+    assert caught.value.code == "connection_error"
+    assert ai_service_calls == ["api.groq.com"], "The call must be on record to fail the test."
+    ai_service_calls.clear()  # This test did it on purpose.

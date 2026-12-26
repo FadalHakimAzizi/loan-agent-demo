@@ -15,7 +15,7 @@ from typing import Any
 from mcp import Client
 from mcp.server import MCPServer
 
-from app.agent.ai_client import AiReply, TokenUsage, ToolCall
+from app.agent.ai_client import AiReply, InjectionAnswer, TokenUsage, ToolCall
 from app.agent.bureau import Bureau, connect_bureau
 from app.agent.bureau_client import BureauClient
 from app.settings import Settings
@@ -50,11 +50,18 @@ def gather_facts() -> list[AiReply]:
 
 
 type Scripted = AiReply | Exception | Callable[[], Awaitable[AiReply]]
+type ScriptedCheck = InjectionAnswer | Exception | Callable[[], Awaitable[InjectionAnswer]]
+
+CHECK_USAGE = TokenUsage(input=300, cached_input=200, output=20)
+NO_SIGN = InjectionAnswer(False, "Hanya tujuan pinjaman.", CHECK_USAGE)
+POSSIBLE_INJECTION = InjectionAnswer(True, "Teks memberi perintah.", CHECK_USAGE)
 
 
 class ScriptedAi:
-    def __init__(self, *script: Scripted) -> None:
+    def __init__(self, *script: Scripted, injection: ScriptedCheck = NO_SIGN) -> None:
         self._script = list(script)
+        self._injection = injection
+        self.checked: list[str] = []
         self.requests: list[list[dict[str, Any]]] = []
         self.tools: list[dict[str, Any]] = []
 
@@ -66,6 +73,13 @@ class ScriptedAi:
         if isinstance(answer, Exception):
             raise answer
         return answer if isinstance(answer, AiReply) else await answer()
+
+    async def check_injection(self, purpose: str) -> InjectionAnswer:
+        self.checked.append(purpose)
+        answer = self._injection
+        if isinstance(answer, Exception):
+            raise answer
+        return answer if isinstance(answer, InjectionAnswer) else await answer()
 
     @property
     def unused(self) -> int:

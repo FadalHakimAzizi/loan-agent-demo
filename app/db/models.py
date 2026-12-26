@@ -1,8 +1,8 @@
 """ORM models for applications and everything recorded about them.
 
-Columns and constraints follow data-model.md of features 001, 003, and 004. Check constraints are a
-second line of defence behind the request validation, so bad data cannot be stored even by code
-that skips the API.
+Columns and constraints follow data-model.md of features 001, 003, 004, and 005. Check constraints
+are a second line of defence behind the request validation, so bad data cannot be stored even by
+code that skips the API.
 """
 
 import uuid
@@ -32,7 +32,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.domain.limits import MAX_MONEY, MAX_TENOR_MONTHS
-from app.domain.recommendation import FailureCode, Recommended, Source
+from app.domain.recommendation import FailureCode, InjectionFlag, Recommended, Source
 from app.domain.status import Actor, Status
 
 _STATUS_VALUES = "'submitted', 'in_review', 'pending_approval', 'approved', 'rejected', 'disbursed'"
@@ -55,6 +55,15 @@ class Application(Base):
             f"tenor_months >= 1 AND tenor_months <= {MAX_TENOR_MONTHS}", name="tenor_months_range"
         ),
         CheckConstraint(f"status IN ({_STATUS_VALUES})", name="status_values"),
+        CheckConstraint(
+            "injection_check IS NULL"
+            " OR injection_check IN ('possible_injection', 'no_sign', 'not_checked')",
+            name="injection_check_values",
+        ),
+        CheckConstraint(
+            "(injection_check IS NULL) = (injection_checked_at IS NULL)",
+            name="injection_check_has_time",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -69,6 +78,9 @@ class Application(Base):
     status: Mapped[Status] = mapped_column(String(30))
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     application_date: Mapped[date] = mapped_column(Date)
+    # Information for the officer (feature 005). Empty until the agent run has got this far.
+    injection_check: Mapped[InjectionFlag | None] = mapped_column(String(20))
+    injection_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     evaluations: Mapped[list["Evaluation"]] = relationship(
         back_populates="application", order_by="Evaluation.sequence"
@@ -287,12 +299,12 @@ class TraceStep(Base):
     __table_args__ = (
         CheckConstraint("sequence >= 1", name="sequence_positive"),
         CheckConstraint("attempt IN (1, 2)", name="attempt_values"),
-        CheckConstraint("kind IN ('ai_call', 'tool_call')", name="kind_values"),
+        CheckConstraint("kind IN ('ai_call', 'tool_call', 'injection_check')", name="kind_values"),
         CheckConstraint("duration_ms >= 0", name="duration_non_negative"),
         CheckConstraint(
-            "(kind = 'ai_call') = (input_tokens IS NOT NULL)"
-            " AND (kind = 'ai_call') = (cached_input_tokens IS NOT NULL)"
-            " AND (kind = 'ai_call') = (output_tokens IS NOT NULL)",
+            "(kind <> 'tool_call') = (input_tokens IS NOT NULL)"
+            " AND (kind <> 'tool_call') = (cached_input_tokens IS NOT NULL)"
+            " AND (kind <> 'tool_call') = (output_tokens IS NOT NULL)",
             name="only_ai_calls_have_tokens",
         ),
     )

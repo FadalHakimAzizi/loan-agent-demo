@@ -16,7 +16,7 @@ from app.clock import get_now
 from app.db.models import TraceStep
 from app.domain.masking import Redactor
 
-Kind = Literal["ai_call", "tool_call"]
+Kind = Literal["ai_call", "tool_call", "injection_check"]
 
 
 @dataclass
@@ -61,7 +61,7 @@ class Trace:
 
     def add(self, step: Step) -> None:
         self._sequence += 1
-        is_ai_call = step.kind == "ai_call"
+        has_tokens = step.kind != "tool_call"
         clean = self._redactor
         with self._sessions.begin() as session:
             session.add(
@@ -77,8 +77,8 @@ class Trace:
                     reasoning=clean.text(step.reasoning) if step.reasoning else None,
                     started_at=step.started_at,
                     duration_ms=step.duration_ms,
-                    input_tokens=step.usage.input if is_ai_call else None,
-                    cached_input_tokens=step.usage.cached_input if is_ai_call else None,
-                    output_tokens=step.usage.output if is_ai_call else None,
+                    input_tokens=step.usage.input if has_tokens else None,
+                    cached_input_tokens=step.usage.cached_input if has_tokens else None,
+                    output_tokens=step.usage.output if has_tokens else None,
                 )
             )

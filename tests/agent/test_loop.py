@@ -7,7 +7,7 @@ import pytest
 from app.agent.submission import RULES
 from app.agent.worker import review_next_application
 from app.db.models import Application
-from tests.agent.conftest import Harness
+from tests.agent.conftest import Harness, attempt_steps
 from tests.agent.fakes import (
     FakeBureau,
     ScriptedAi,
@@ -105,7 +105,7 @@ def test_the_status_is_in_review_during_the_run(agent: Harness) -> None:
     (during,) = seen
     assert during.status == "in_review"
     assert during.recommendation is None
-    assert (during.agent_run.status, len(during.agent_run.steps)) == ("in_progress", 2)
+    assert (during.agent_run.status, len(attempt_steps(during))) == ("in_progress", 2)
     assert agent.load(application_id).status == "pending_approval"
 
 

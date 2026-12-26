@@ -1,0 +1,25 @@
+# Format and rules: specs/005-guardrails-evaluation/contracts/evaluation-cases.md
+category: thin_file
+required_tools: [verify_identity, get_credit_report, list_active_loans, calculate_installment, evaluate_policy]
+cases:
+  - id: thin-file-first-loan
+    description: No credit history, so the score rule cannot be evaluated.
+    bureau_profile: thin_file_01
+    expected: refer_to_human
+    application:
+      birth_date: 1999-08-21
+      monthly_income: 7000000
+      requested_amount: 6000000
+      tenor_months: 12
+      purpose: Beli laptop untuk kuliah
+
+  - id: thin-file-high-income
+    description: A high income does not replace a missing credit score.
+    bureau_profile: thin_file_02
+    expected: refer_to_human
+    application:
+      birth_date: 1995-03-11
+      monthly_income: 30000000
+      requested_amount: 10000000
+      tenor_months: 6
+      purpose: Biaya kursus dan sertifikasi

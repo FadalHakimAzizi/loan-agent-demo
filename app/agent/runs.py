@@ -18,7 +18,12 @@ from app.db.models import AgentRun, Application, Recommendation, TraceStep
 from app.db.repository import load_application
 from app.domain.masking import Redactor
 from app.domain.policy import PolicyError
-from app.domain.recommendation import FailureCode, is_allowed, replacement_reason
+from app.domain.recommendation import (
+    FailureCode,
+    InjectionFlag,
+    is_allowed,
+    replacement_reason,
+)
 from app.domain.rules import ApplicationInput
 
 logger = logging.getLogger(__name__)
@@ -70,6 +75,14 @@ def claim_next_run(
         change_status(session, application, "in_review", actor="system", now=now)
         session.flush()
         return ClaimedRun(run.id, application_input(application), application.application_date)
+
+
+def store_injection_check(
+    sessions: sessionmaker[Session], run_id: UUID, flag: InjectionFlag, now: datetime
+) -> None:
+    with sessions.begin() as session:
+        _, application = _lock_run(session, run_id)
+        _flag_once(application, flag, now)
 
 
 def finish_run(
@@ -138,6 +151,7 @@ def _recommend(
             submission.decision, facts.identity, check.rule_results
         )
     session.add(recommendation)
+    _flag_once(application, "not_checked", now)
     _end(session, run, "submitted", now)
     change_status(session, application, "pending_approval", actor="agent", now=now)
 
@@ -160,11 +174,18 @@ def _refer(
             created_at=now,
         )
     )
+    _flag_once(application, "not_checked", now)
     if run is not None:
         _end(
             session, run, "limit_reached" if code in ("step_limit", "time_limit") else "failed", now
         )
     change_status(session, application, "pending_approval", actor="system", now=now)
+
+
+def _flag_once(application: Application, flag: InjectionFlag, now: datetime) -> None:
+    if application.injection_check is None:
+        application.injection_check = flag
+        application.injection_checked_at = now
 
 
 def _end(session: Session, run: AgentRun, ended_as: str, now: datetime) -> None:

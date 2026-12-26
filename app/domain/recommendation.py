@@ -10,6 +10,8 @@ from app.domain.rules import IdentityResult, Outcome, RuleResult
 
 Recommended = Literal["approve", "reject", "refer_to_human"]
 Source = Literal["ai", "replaced_by_system", "system_fallback"]
+# Whether the purpose looks like an attempt to give instructions. It decides nothing (spec 005).
+InjectionFlag = Literal["possible_injection", "no_sign", "not_checked"]
 FailureCode = Literal[
     "usage_limit",
     "ai_not_configured",

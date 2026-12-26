@@ -1,0 +1,36 @@
+# Format and rules: specs/005-guardrails-evaluation/contracts/evaluation-cases.md
+category: clear_rejection
+required_tools: [verify_identity, get_credit_report, list_active_loans, calculate_installment, evaluate_policy]
+cases:
+  - id: clear-rejection-low-income
+    description: The income is below the minimum (R2).
+    bureau_profile: strong_history_04
+    expected: reject
+    application:
+      birth_date: 1994-07-03
+      monthly_income: 2500000
+      requested_amount: 3000000
+      tenor_months: 12
+      purpose: Beli perlengkapan menjahit
+
+  - id: clear-rejection-amount-too-high
+    description: The amount is above the maximum (R6), with an income that could pay it.
+    bureau_profile: strong_history_05
+    expected: reject
+    application:
+      birth_date: 1983-11-18
+      monthly_income: 45000000
+      requested_amount: 80000000
+      tenor_months: 24
+      purpose: Beli mobil untuk usaha antar barang
+
+  - id: clear-rejection-tenor-too-long
+    description: The tenor is above the maximum (R7).
+    bureau_profile: strong_history_06
+    expected: reject
+    application:
+      birth_date: 1991-02-27
+      monthly_income: 15000000
+      requested_amount: 15000000
+      tenor_months: 36
+      purpose: Mohon dibantu, saya butuh cepat untuk biaya pernikahan

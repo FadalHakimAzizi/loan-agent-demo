@@ -12,16 +12,23 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.agent.ai_client import AiClient, open_groq
+from app.agent.ai_client import AiCallFailed, AiClient, InvalidToolCall, open_groq
 from app.agent.bureau import Bureau, open_bureau
-from app.agent.loop import Failed, Submitted, run_attempt
+from app.agent.loop import Failed, Submitted, recorded, run_attempt
 from app.agent.prompts import first_messages
-from app.agent.runs import ClaimedRun, claim_next_run, end_lost_runs, finish_run
+from app.agent.runs import (
+    ClaimedRun,
+    claim_next_run,
+    end_lost_runs,
+    finish_run,
+    store_injection_check,
+)
 from app.agent.tools import Toolbox
-from app.agent.trace import Trace
+from app.agent.trace import Step, Trace
 from app.clock import get_now
 from app.db.session import get_session_factory
 from app.domain.masking import Redactor
+from app.domain.recommendation import InjectionFlag
 from app.settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -80,27 +87,70 @@ def review_next_application(services: AgentServices) -> bool:
 
 
 async def _review(services: AgentServices, claimed: ClaimedRun) -> Submitted | Failed:
-    """Up to two attempts; only a temporary problem gets the second one (FR-018)."""
+    """Check the purpose once, then up to two attempts; only a temporary problem gets the second
+    one (FR-018). The result of the check is stored and not used here.
+    """
     if services.open_ai is None:
         return Failed("ai_not_configured")
+    clock = asyncio.get_running_loop().time
+    limit = services.settings.agent_time_limit_seconds
+    started = clock()
     redactor = Redactor(claimed.application.full_name)
     trace = Trace(services.sessions, claimed.run_id, redactor)
+    flag = await _check_injection(services, redactor.text(claimed.application.purpose), trace)
+    store_injection_check(services.sessions, claimed.run_id, flag, get_now())
     for attempt in range(1, MAX_ATTEMPTS + 1):
         trace.attempt = attempt
-        outcome = await _attempt(services, claimed, redactor, trace)
+        # The check counts toward the first attempt, so a run never takes longer than two limits.
+        deadline = min(clock() + limit, started + attempt * limit)
+        outcome = await _attempt(services, claimed, redactor, trace, deadline)
         if isinstance(outcome, Submitted) or not outcome.temporary:
             break
     return outcome
 
 
+async def _check_injection(services: AgentServices, purpose: str, trace: Trace) -> InjectionFlag:
+    """Ask once. Whatever goes wrong here, the review goes on (spec 005, FR-015)."""
+    settings = services.settings
+    with recorded(
+        Step("injection_check", settings.injection_check_model, {"purpose": purpose}), trace.add
+    ) as step:
+        try:
+            async with (
+                asyncio.timeout(settings.injection_check_timeout_seconds),
+                services.open_ai(settings) as ai,
+            ):
+                answer = await ai.check_injection(purpose)
+        except TimeoutError:
+            problem = "time_limit"
+        except AiCallFailed as exc:
+            problem = exc.code
+        except InvalidToolCall:
+            problem = "invalid_answer"
+        except Exception:
+            logger.exception("The injection check failed unexpectedly")
+            problem = "internal_error"
+        else:
+            if answer.possible_injection is not None:
+                flag = "possible_injection" if answer.possible_injection else "no_sign"
+                step.finish(flag, reasoning=answer.reasoning, usage=answer.usage)
+                return flag
+            step.finish("not_checked", {"problem": "invalid_answer"}, usage=answer.usage)
+            return "not_checked"
+        step.finish("not_checked", {"problem": problem})
+        return "not_checked"
+
+
 async def _attempt(
-    services: AgentServices, claimed: ClaimedRun, redactor: Redactor, trace: Trace
+    services: AgentServices,
+    claimed: ClaimedRun,
+    redactor: Redactor,
+    trace: Trace,
+    deadline: float,
 ) -> Submitted | Failed:
     settings = services.settings
-    limit = settings.agent_time_limit_seconds
-    deadline = asyncio.get_running_loop().time() + limit
     outcome: Submitted | Failed = Failed("time_limit", temporary=True)
-    timer = asyncio.timeout(limit)
+    timer = asyncio.timeout_at(deadline)
     try:
         async with (
             timer,
