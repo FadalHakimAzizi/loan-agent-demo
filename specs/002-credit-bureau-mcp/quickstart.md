@@ -23,6 +23,18 @@ uv run ruff format --check
 uv run pytest
 ```
 
+### Compatibility rehearsal with the feature 001 draft
+
+On Windows, a temporary checkout combined feature 001 at `4e665ac` and feature 002 at
+`a0a7fef`. With Python 3.12.16 and a temporary PostgreSQL 17 instance, the API suite ran
+separately and reported `65 passed in 4.74s`. A subsequent single pytest run of the combined
+checkout reported `294 passed in 47.08s` with the bureau dependencies supplied through
+`uv run --locked --with`.
+
+The separate candidate lockfile check collected 294 tests and ran the 229 unit and MCP tests.
+The 65 PostgreSQL-backed API tests were exercised in the temporary checkout above. The final
+shared quality gates use the baseline merged into `main`.
+
 ## Verify the process boundary
 
 1. Run the stdio integration test. It starts the bureau, discovers exactly three tools, and
