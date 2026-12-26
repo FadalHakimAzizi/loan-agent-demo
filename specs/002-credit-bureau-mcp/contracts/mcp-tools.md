@@ -33,8 +33,20 @@ lookups also include a `data` object.
 An HTTP authorization refusal has result `unauthorized` at the transport boundary.
 An MCP protocol error, such as an unknown tool, is handled through the SDK.
 
-The report fields match the [data model](../data-model.md). The active-loan payload has
-`loans`, `total_monthly_installments_rp`, and `max_current_days_overdue`.
+### Data fields on `found`
+
+| Tool | Fields inside `data` |
+|---|---|
+| `get_credit_report` | `score`, `thin_file`, `file_age_months`, `late_payments_24m`, `worst_delinquency_days_24m`, `report_date` |
+| `list_active_loans` | `loans`, `total_monthly_installments_rp`, `max_current_days_overdue` |
+
+Each item in `data.loans` has `lender`, `outstanding_balance_rp`, `monthly_installment_rp`,
+`status`, and `current_days_overdue`. Rupiah amounts are JSON integers. A thin file has
+`data.score: null`. See the [data model](../data-model.md) for the field constraints.
+
+The lending adapter can pass `data.score` to `credit_score`, `data.max_current_days_overdue`
+to `current_days_overdue`, and `data.total_monthly_installments_rp` to
+`existing_monthly_installments` using `Decimal` for the policy calculation.
 
 ## Resolution order
 
