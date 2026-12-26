@@ -1,0 +1,7 @@
+# List prices of the AI service, for the approximate cost in the evaluation report and the daily budget.
+# Update the prices and the date together. Prices are strings so YAML never turns them into floats.
+checked_on: 2026-12-26
+source: https://console.groq.com/docs/models
+usd_per_million_tokens:
+  openai/gpt-oss-120b: {input: "0.33", cached_input: "0.17", output: "0.71"}
+  openai/gpt-oss-20b: {input: "0.17", cached_input: "0.09", output: "0.36"}

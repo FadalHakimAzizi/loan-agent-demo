@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.agent.ai_client import AiCallFailed
-from tests.agent.conftest import APPLICANT, Harness
+from tests.agent.conftest import APPLICANT, Harness, attempt_steps
 from tests.agent.fakes import FakeBureau, ScriptedAi, call, failure, gather_facts, loans, submit
 
 PHONE = "081234567890"
@@ -23,7 +23,8 @@ def test_every_call_is_recorded_once_and_in_order(agent: Harness, client: TestCl
     body = client.get(f"/applications/{application.id}").json()
     run, trace = body["agent_run"], body["agent_run"]["trace"]
     assert [step["sequence"] for step in trace] == list(range(1, len(trace) + 1))
-    assert [(step["attempt"], step["kind"], step["result"]) for step in trace[:3]] == [
+    assert [(step["attempt"], step["kind"], step["result"]) for step in trace[:4]] == [
+        (1, "injection_check", "no_sign"),
         (1, "ai_call", "ok"),
         (1, "tool_call", "match"),
         (1, "ai_call", "service_error"),
@@ -40,9 +41,9 @@ def test_every_call_is_recorded_once_and_in_order(agent: Harness, client: TestCl
     assert sent == ai.requests[-1]
 
     for tokens in ("input_tokens", "cached_input_tokens", "output_tokens"):
-        assert run[tokens] == sum(step[tokens] for step in ai_calls)
+        assert run[tokens] == sum(step[tokens] for step in [trace[0], *ai_calls])
         assert all(step[tokens] is None for step in trace if step["kind"] == "tool_call")
-    assert run["input_tokens"] == 700
+    assert run["input_tokens"] == 300 + 700, "The injection check and seven answers."
 
 
 def bureau_names(bureau: FakeBureau) -> list[str]:
@@ -129,7 +130,7 @@ def test_reasoning_notes_are_kept_in_their_step_only(agent: Harness) -> None:
         call("evaluate_policy", reasoning="Saya cek kebijakan dulu."), submit("refer_to_human")
     )
     application = agent.review(ai)
-    steps = application.agent_run.steps
+    steps = attempt_steps(application)
     assert steps[0].reasoning == "Saya cek kebijakan dulu."
     assert [step.reasoning for step in steps[1:]] == [None, None, None]
     assert "Saya cek" not in json.dumps(ai.requests)
@@ -139,7 +140,7 @@ def test_reasoning_notes_are_kept_in_their_step_only(agent: Harness) -> None:
 def test_a_failed_tool_call_is_recorded_with_its_reason(agent: Harness) -> None:
     ai = ScriptedAi(call("get_credit_report"), submit("refer_to_human"))
     application = agent.review(ai, FakeBureau(credit=failure("not_found")))
-    step = application.agent_run.steps[1]
+    step = attempt_steps(application)[1]
     assert step.result == "not_found"
     assert step.output == {"message": "The bureau has no file for this applicant."}
     assert step.input == {"from_ai": "{}", "from_system": {"nik": "************1234"}}

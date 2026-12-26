@@ -22,7 +22,7 @@ The check is not repeated. Whatever the result is, the review goes on in the sam
 ## Trace
 
 First step of the run: `kind` `injection_check`, `name` the model, `result` one of the three above,
-`input` the masked purpose, and for `not_checked` the reason in `output`. It has token counts.
+`input` the masked purpose, and for `not_checked` the reason as `problem` in `output`. It has token counts.
 
 Without an AI service key there is no AI call and so no trace step; the result is only stored with the
 application.

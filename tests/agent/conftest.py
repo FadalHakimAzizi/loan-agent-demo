@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.agent.worker import AgentServices, review_next_application
 from app.applications import submit_application
-from app.db.models import Application
+from app.db.models import Application, TraceStep
 from app.db.repository import load_application
 from app.domain.rules import ApplicationInput
 from app.settings import get_settings
@@ -27,6 +27,11 @@ APPLICANT = ApplicationInput(
     tenor_months=12,
     purpose="Modal usaha warung",
 )
+
+
+def attempt_steps(application: Application) -> list[TraceStep]:
+    """The steps of the attempts, without the injection check that comes before them."""
+    return [step for step in application.agent_run.steps if step.kind != "injection_check"]
 
 
 @dataclass

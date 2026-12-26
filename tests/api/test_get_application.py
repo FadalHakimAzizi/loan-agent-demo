@@ -44,7 +44,7 @@ def test_retrieves_all_evaluations_in_sequence(
     latest = detail.pop("latest_evaluation")
     evaluations = detail.pop("evaluations")
     assert [change["to_status"] for change in detail.pop("status_history")] == ["submitted"]
-    for part in ("recommendation", "agent_run", "decision", "disbursement"):
+    for part in ("injection_check", "recommendation", "agent_run", "decision", "disbursement"):
         assert detail.pop(part) is None
     assert APPLICATION_BODY["nik"] not in response.text
     assert detail == {

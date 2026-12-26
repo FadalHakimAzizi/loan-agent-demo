@@ -349,6 +349,11 @@ class AgentRunOut(BaseModel):
         )
 
 
+class InjectionCheckOut(BaseModel):
+    result: str
+    checked_at: datetime
+
+
 class ApplicationOut(BaseModel):
     id: UUID
     status: str
@@ -363,6 +368,7 @@ class ApplicationOut(BaseModel):
     submitted_at: datetime
     application_date: date
     evaluations: list[EvaluationDetailOut]
+    injection_check: InjectionCheckOut | None
     recommendation: RecommendationOut | None
     agent_run: AgentRunOut | None
     decision: DecisionOut | None
@@ -392,6 +398,13 @@ class ApplicationOut(BaseModel):
             submitted_at=application.submitted_at,
             application_date=application.application_date,
             evaluations=[EvaluationDetailOut.from_record(evaluation) for evaluation in evaluations],
+            injection_check=(
+                InjectionCheckOut(
+                    result=application.injection_check, checked_at=application.injection_checked_at
+                )
+                if application.injection_check
+                else None
+            ),
             recommendation=(
                 RecommendationOut.from_record(recommendation) if recommendation else None
             ),

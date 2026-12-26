@@ -16,6 +16,8 @@ def test_the_initial_limits_are_those_of_the_specification(monkeypatch: pytest.M
     assert initial.agent_max_runs == 2
     assert initial.bureau_timeout_seconds == 10
     assert initial.llm_model == "openai/gpt-oss-120b"
+    assert initial.injection_check_model == "openai/gpt-oss-20b"
+    assert initial.injection_check_timeout_seconds == 10
 
 
 def test_limits_change_through_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:

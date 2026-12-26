@@ -10,17 +10,17 @@ neighbours.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the settings `injection_check_model`, `injection_check_timeout_seconds`, and
+- [x] T001 Add the settings `injection_check_model`, `injection_check_timeout_seconds`, and
   `ai_prices_path` to `app/settings.py` and `.env.example`, with tests in
   `tests/unit/test_agent_settings.py`
-- [ ] T002 [P] Create `evals/__init__.py`, `tests/evals/__init__.py`, ignore `evals/progress.jsonl` in
+- [x] T002 [P] Create `evals/__init__.py`, `tests/evals/__init__.py`, ignore `evals/progress.jsonl` in
   `.gitignore`, and add `Makefile` with `eval`
 
 ## Phase 2: Foundational
 
-- [ ] T003 Test and write `app/domain/ai_cost.py`: read `config/ai_prices.yaml` (FR-008) and compute the
+- [x] T003 Test and write `app/domain/ai_cost.py`: read `config/ai_prices.yaml` (FR-008) and compute the
   cost of token counts per model with `Decimal`, in `tests/unit/test_ai_cost.py`
-- [ ] T004 [P] Create `config/ai_prices.yaml` with the prices and the date from research.md section 1
+- [x] T004 [P] Create `config/ai_prices.yaml` with the prices and the date from research.md section 1
 
 ## Phase 3: User Story 3 - Regular tests need no AI service and no key (P1)
 
@@ -28,7 +28,7 @@ neighbours.
 
 **Independent Test**: run the suite without a key; add a test that opens the real client and see it fail.
 
-- [ ] T005 [US3] Block and record host names of `groq.com` for every regular test in
+- [x] T005 [US3] Block and record host names of `groq.com` for every regular test in
   `tests/conftest.py`, and test it with the real SDK client in `tests/agent/test_ai_client.py` (FR-009,
   SC-004)
 
@@ -39,17 +39,17 @@ neighbours.
 **Independent Test**: scripted answers of the check give the right flag; two runs that differ only in the
 flag are equal in everything else.
 
-- [ ] T006 [US5] Write migration `0005` and the model changes of data-model.md in `app/db/models.py`, with
+- [x] T006 [US5] Write migration `0005` and the model changes of data-model.md in `app/db/models.py`, with
   tests in `tests/api/test_migrations.py`
-- [ ] T007 [US5] Write the request of the check in `app/agent/ai_client.py` and its instructions in
+- [x] T007 [US5] Write the request of the check in `app/agent/ai_client.py` and its instructions in
   `app/agent/prompts.py` (strict schema, no tools), tested against a fake transport in
   `tests/agent/test_ai_client.py`
-- [ ] T008 [US5] Run the check in `app/agent/worker.py` before the first attempt, record the trace step,
+- [x] T008 [US5] Run the check in `app/agent/worker.py` before the first attempt, record the trace step,
   and store the flag in `app/agent/runs.py`; "not checked" for every way without an answer (FR-015),
   tested in `tests/agent/test_injection_check.py`
-- [ ] T009 [US5] Return `injection_check` from `GET /applications/{id}` in `app/api/schemas.py` (FR-016),
+- [x] T009 [US5] Return `injection_check` from `GET /applications/{id}` in `app/api/schemas.py` (FR-016),
   tested in `tests/api/test_get_application.py`
-- [ ] T010 [US5] Test that the flag changes neither tools, messages, final check, nor recommendation, and
+- [x] T010 [US5] Test that the flag changes neither tools, messages, final check, nor recommendation, and
   that the check gets no name, NIK, or birth date (FR-015, FR-016, SC-008) in
   `tests/agent/test_injection_check.py`
 

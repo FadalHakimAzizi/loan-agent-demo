@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     llm_effort: Literal["low", "medium", "high"] = "medium"
     llm_max_completion_tokens: Annotated[int, Field(ge=256)] = 2048
 
+    # A small model that looks for instructions in the purpose (spec 005). It decides nothing.
+    injection_check_model: str = "openai/gpt-oss-20b"
+    injection_check_timeout_seconds: Annotated[float, Field(gt=0)] = 10
+    ai_prices_path: Path = Path("config/ai_prices.yaml")
+
     # Limits of an agent run (spec 003). A step is one AI call. 0 runs means that none start here.
     agent_step_limit: Annotated[int, Field(ge=1)] = 15
     agent_time_limit_seconds: Annotated[float, Field(gt=0)] = 300

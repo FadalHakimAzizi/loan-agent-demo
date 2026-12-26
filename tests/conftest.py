@@ -9,6 +9,7 @@ import json
 import logging
 import re
 import shutil
+import socket
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from io import StringIO
@@ -57,6 +58,29 @@ def no_ai_service_and_no_workers() -> Iterator[None]:
         get_settings.cache_clear()
         yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def ai_service_calls(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    """Fail every regular test that tries to reach the AI service (spec 005, FR-009).
+
+    The application turns a connection error into "refer to human", so an error alone could go
+    unnoticed. The list holds the host names that were looked up.
+    """
+    calls: list[str] = []
+    look_up = socket.getaddrinfo
+
+    def refuse(host: str | bytes | None, *args: object, **kwargs: object) -> object:
+        name = host.decode() if isinstance(host, bytes) else str(host)
+        if name == "groq.com" or name.endswith(".groq.com"):
+            calls.append(name)
+            raise socket.gaierror("Regular tests must not call the AI service.")
+        return look_up(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
+    yield calls
+    if calls:
+        pytest.fail(f"The test tried to reach the AI service: {calls}", pytrace=False)
 
 
 @pytest.fixture(scope="session", autouse=True)

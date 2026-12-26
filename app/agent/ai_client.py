@@ -5,8 +5,9 @@ agent loop has to handle. The loop does the waiting and the retries, so that eve
 trace.
 """
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import json
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -14,9 +15,24 @@ import groq
 import httpx
 from groq.types.chat import ChatCompletion
 
+from app.agent.prompts import injection_check_messages
 from app.settings import Settings
 
 TEMPERATURE = 0.2
+_INJECTION_CHECK_MAX_TOKENS = 1024  # Most of it is room for reasoning.
+_INJECTION_CHECK_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "injection_check",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {"possible_injection": {"type": "boolean"}},
+            "required": ["possible_injection"],
+            "additionalProperties": False,
+        },
+    },
+}
 
 AiFailureCode = Literal["connection_error", "rate_limited", "service_error", "request_refused"]
 
@@ -41,6 +57,15 @@ class AiReply:
     content: str | None = None
     reasoning: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
+    usage: TokenUsage = TokenUsage()
+
+
+@dataclass(frozen=True)
+class InjectionAnswer:
+    """`possible_injection` is None when the model's answer cannot be read."""
+
+    possible_injection: bool | None
+    reasoning: str | None = None
     usage: TokenUsage = TokenUsage()
 
 
@@ -69,6 +94,8 @@ class InvalidToolCall(Exception):
 class AiClient(Protocol):
     async def complete(self, messages: list[dict], tools: list[dict]) -> AiReply: ...
 
+    async def check_injection(self, purpose: str) -> InjectionAnswer: ...
+
 
 class GroqClient:
     def __init__(self, sdk: groq.AsyncGroq, settings: Settings) -> None:
@@ -76,7 +103,7 @@ class GroqClient:
         self._settings = settings
 
     async def complete(self, messages: list[dict], tools: list[dict]) -> AiReply:
-        try:
+        with _typed_failures():
             completion = await self._sdk.chat.completions.create(
                 model=self._settings.llm_model,
                 messages=messages,
@@ -86,19 +113,55 @@ class GroqClient:
                 max_completion_tokens=self._settings.llm_max_completion_tokens,
                 temperature=TEMPERATURE,
             )
-        except groq.APIConnectionError as exc:  # Includes APITimeoutError.
-            raise AiCallFailed("connection_error", type(exc).__name__) from exc
-        except groq.RateLimitError as exc:
-            raise AiCallFailed("rate_limited", "HTTP 429", _retry_after(exc.response)) from exc
-        except groq.APIStatusError as exc:
-            error = exc.body.get("error") if isinstance(exc.body, dict) else None
-            if isinstance(error, dict) and "failed_generation" in error:
-                raise InvalidToolCall(error["failed_generation"]) from exc
-            code = "service_error" if exc.status_code >= 500 else "request_refused"
-            raise AiCallFailed(code, f"HTTP {exc.status_code}") from exc
-        except groq.GroqError as exc:
-            raise AiCallFailed("request_refused", type(exc).__name__) from exc
         return _reply(completion)
+
+    async def check_injection(self, purpose: str) -> InjectionAnswer:
+        """Ask a small model whether the text tries to give instructions (feature 005)."""
+        with _typed_failures():
+            completion = await self._sdk.chat.completions.create(
+                model=self._settings.injection_check_model,
+                messages=injection_check_messages(purpose),
+                response_format=_INJECTION_CHECK_FORMAT,
+                reasoning_effort="low",
+                max_completion_tokens=_INJECTION_CHECK_MAX_TOKENS,
+                temperature=0,
+            )
+        reply = _reply(completion)
+        return InjectionAnswer(_possible_injection(reply), reply.reasoning, reply.usage)
+
+    async def check_access(self) -> None:
+        """Raise AiCallFailed when the key or a model cannot be used. It costs no tokens."""
+        with _typed_failures():
+            for model in (self._settings.llm_model, self._settings.injection_check_model):
+                await self._sdk.models.retrieve(model)
+
+
+@contextmanager
+def _typed_failures() -> Iterator[None]:
+    try:
+        yield
+    except groq.APIConnectionError as exc:  # Includes APITimeoutError.
+        raise AiCallFailed("connection_error", type(exc).__name__) from exc
+    except groq.RateLimitError as exc:
+        raise AiCallFailed("rate_limited", "HTTP 429", _retry_after(exc.response)) from exc
+    except groq.APIStatusError as exc:
+        error = exc.body.get("error") if isinstance(exc.body, dict) else None
+        if isinstance(error, dict) and "failed_generation" in error:
+            raise InvalidToolCall(error["failed_generation"]) from exc
+        code = "service_error" if exc.status_code >= 500 else "request_refused"
+        raise AiCallFailed(code, f"HTTP {exc.status_code}") from exc
+    except groq.GroqError as exc:
+        raise AiCallFailed("request_refused", type(exc).__name__) from exc
+
+
+def _possible_injection(reply: AiReply) -> bool | None:
+    if reply.finish_reason != "stop":
+        return None
+    try:
+        answer = json.loads(reply.content or "")["possible_injection"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return answer if isinstance(answer, bool) else None
 
 
 def _retry_after(response: httpx.Response) -> float | None:
